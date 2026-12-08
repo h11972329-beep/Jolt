@@ -59,9 +59,17 @@ export function DraftForm({
         try { localStorage.setItem(storageKey, JSON.stringify({ at: new Date().toISOString(), values: readForm(form) })); } catch {}
       }, 600);
     };
+    // Submitting hands the values to the server (kept in state on error), so the local copy is no longer needed.
+    const clear = () => { clearTimeout(timer); localStorage.removeItem(storageKey); };
     form.addEventListener("input", save);
     form.addEventListener("change", save);
-    return () => { clearTimeout(timer); form.removeEventListener("input", save); form.removeEventListener("change", save); };
+    form.addEventListener("submit", clear);
+    return () => {
+      clearTimeout(timer);
+      form.removeEventListener("input", save);
+      form.removeEventListener("change", save);
+      form.removeEventListener("submit", clear);
+    };
   }, [storageKey, savedAt]);
 
   return (

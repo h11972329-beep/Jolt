@@ -32,21 +32,18 @@ export function PhotosManager({ propertyId, images, backHref, nextHref }: {
     setUploading({ done: 0, total: list.length });
     for (const [i, file] of list.entries()) {
       try {
-        if (!file.type.startsWith("image/")) throw new Error("type");
-        if (file.size > 20 * 1024 * 1024) throw new Error("size");
+        if (file.size > 4 * MAX_UPLOAD_BYTES) throw new Error("الصورة كبيرة جداً");
         const blob = await resizeToWebp(file);
-        if (blob.size > MAX_UPLOAD_BYTES) throw new Error("size");
         const path = `${propertyId}/${crypto.randomUUID()}.webp`;
         const up = await sb.storage.from("property-images").upload(path, blob, { contentType: "image/webp" });
-        if (up.error) throw up.error;
+        if (up.error) throw new Error("تعذر رفع الصورة، حاول مرة أخرى");
         const r = await registerImage(propertyId, path);
         if (!r.ok) {
           await sb.storage.from("property-images").remove([path]);
-          throw new Error(r.errors?.form ?? "register");
+          throw new Error(r.errors?.form ?? "تعذر حفظ الصورة، حاول مرة أخرى");
         }
       } catch (err) {
-        const m = err instanceof Error ? err.message : "";
-        setError(m === "type" ? `«${file.name}» ليس صورة` : m === "size" ? `«${file.name}» كبيرة جداً` : `تعذر رفع «${file.name}»، حاول مرة أخرى`);
+        setError(`«${file.name}»: ${err instanceof Error ? err.message : "تعذر رفع الصورة"}`);
       }
       setUploading({ done: i + 1, total: list.length });
     }

@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { as, createUser, db, expectDenied, expectError, makeAdmin } from "./helpers";
+import { completeProperty } from "./fixtures";
 
 let c: pg.Client;
 let riyadh: number;
@@ -66,9 +67,9 @@ test("owner cannot self-activate a property", async () => {
   await expectError(as(c, a, () => c.query("update public.properties set status = 'active' where id = $1", [pid])), "ADMIN_ONLY_FIELD");
 });
 
-test("owner may submit for review", async () => {
+test("owner may submit a complete property for review", async () => {
   const a = await createUser(c, { role: "owner" });
-  const pid = await createProperty(a);
+  const pid = await completeProperty(c, a);
   await as(c, a, () => c.query("update public.properties set status = 'pending_review' where id = $1", [pid]));
 });
 

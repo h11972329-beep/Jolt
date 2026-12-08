@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const schema = z
+  .object({
+    NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    APP_ENV: z.enum(["development", "production"]).default("development"),
+    APP_URL: z.string().url().optional(),
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    JOLT_IBAN: z
+      .string()
+      .regex(/^SA[0-9]{22}$/, "JOLT_IBAN must be a Saudi IBAN (SA + 22 digits)")
+      .optional(),
+    JOLT_BENEFICIARY_NAME: z.string().min(1).optional(),
+    MOYASAR_SECRET_KEY: z.string().min(1).optional(),
+    MOYASAR_PUBLISHABLE_KEY: z.string().min(1).optional(),
+    SMS_PROVIDER: z.enum(["unifonic", "msegat", "taqnyat"]).optional(),
+    SMS_API_KEY: z.string().min(1).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    WHATSAPP_TOKEN: z.string().min(1).optional(),
+    WHATSAPP_PHONE_ID: z.string().min(1).optional(),
+  })
+  .superRefine((env, ctx) => {
+    const key = env.MOYASAR_SECRET_KEY ?? "";
+    if (env.APP_ENV === "production" && key.startsWith("sk_test_")) {
+      ctx.addIssue({ code: "custom", message: "TEST_KEY_IN_PRODUCTION", path: ["MOYASAR_SECRET_KEY"] });
+    }
+    if (env.APP_ENV === "development" && key.startsWith("sk_live_")) {
+      ctx.addIssue({ code: "custom", message: "LIVE_KEY_IN_DEVELOPMENT", path: ["MOYASAR_SECRET_KEY"] });
+    }
+  });
+
+export type Env = z.infer<typeof schema>;
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v !== ""));
+  const result = schema.safeParse(cleaned);
+  if (!result.success) {
+    const msg = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid environment — ${msg}`);
+  }
+  return result.data;
+}
+
+let cached: Env | undefined;
+/** Validated environment, parsed once per process. */
+export function env(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
+}

@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jolt — منصة إدارة حجوزات الشاليهات والخدمات الإضافية
 
-## Getting Started
+منصة SaaS عربية لأصحاب الشاليهات والاستراحات والفلل: صفحة حجز خاصة لكل عقار، رابط و QR للمشاركة،
+وسوق خدمات إضافية يقدمها موردون مستقلون مع نظام عمولات ودفتر مالي دقيق.
 
-First, run the development server:
+- وثيقة التصميم: [`docs/superpowers/specs/2026-12-08-jolt-platform-design.md`](docs/superpowers/specs/2026-12-08-jolt-platform-design.md)
+- خطط التنفيذ: [`docs/superpowers/plans/`](docs/superpowers/plans/)
+
+## التقنيات
+Next.js 16 · React 19 · TypeScript · Tailwind CSS v4 · Radix UI · Supabase (PostgreSQL + Auth + Storage + Realtime) · Vitest
+
+## التشغيل محلياً
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # ثم املأ مفاتيح Supabase
+npm run dev                  # http://localhost:3000  — النظام التصميمي على /design
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### الاختبارات
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test                     # اختبارات الوحدات والمكونات
+bash scripts/db-reset.sh     # ينشئ قاعدة jolt_test على PostgreSQL 16 المحلي ويطبق الترحيلات
+npm run test:db              # اختبارات قاعدة البيانات: العزل (RLS)، منع تداخل الحجوزات، الدفتر المالي، المفاتيح
+npm run build && npm run test:e2e   # اختبار المتصفح (Playwright)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`supabase/shim/auth_shim.sql` يحاكي مخطط `auth` الخاص بـ Supabase **للاختبار المحلي فقط** ولا يُنشر أبداً.
 
-## Learn More
+## النشر على Supabase
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+supabase link --project-ref <project-ref>
+supabase db push             # يطبق supabase/migrations/* فقط
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+بعد أول تسجيل لحسابك، امنحه دور مدير المنصة من SQL Editor:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```sql
+insert into public.user_roles (user_id, role_id)
+select '<your-user-id>', id from public.roles where key = 'super_admin';
+```
 
-## Deploy on Vercel
+## مفاتيح التشغيل (feature_flags)
+تبدأ كلها في الوضع الآمن: `stay_bookings`، `online_payments`، `services_marketplace`، `public_marketing` مغلقة.
+لا يستقبل أي عقار حجوزات إلا إذا فعّل مدير المنصة `bookings_enabled` بعد التحقق من الترخيص.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## التكاملات الخارجية وما تحتاجه
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| التكامل | المفاتيح | ما يفعّله | بدونه |
+|---|---|---|---|
+| Supabase | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | قاعدة البيانات والمصادقة والصور | لا يعمل التطبيق |
+| آيبان Jolt | `JOLT_IBAN`, `JOLT_BENEFICIARY_NAME` | الدفع بالتحويل البنكي | الدفع مغلق |
+| Anthropic API | `ANTHROPIC_API_KEY` | قراءة إيصالات التحويل آلياً | مراجعة يدوية لكل إيصال |
+| ميسّر | `MOYASAR_SECRET_KEY`, `MOYASAR_PUBLISHABLE_KEY` | الدفع بالبطاقات (بعد التعاقد) | التحويل البنكي فقط |
+| SMS (Unifonic / Msegat / Taqnyat) | `SMS_PROVIDER`, `SMS_API_KEY` | رموز التحقق والإشعارات النصية | الرمز يظهر في السجل (تطوير فقط) |
+| البريد (Resend) | `RESEND_API_KEY` | إشعارات البريد | تُسجل كـ skipped |
+| WhatsApp Business | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | إشعارات واتساب بقوالب معتمدة | تُسجل كـ skipped |

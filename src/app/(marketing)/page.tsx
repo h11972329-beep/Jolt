@@ -7,6 +7,7 @@ import { PlansGrid } from "@/components/marketing/plans-grid";
 import { ServiceCategories } from "@/components/marketing/service-categories";
 import { Faq } from "@/components/marketing/faq";
 import { CtaBand } from "@/components/marketing/cta-band";
+import { ContactSection } from "@/components/marketing/contact-section";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { getFlags } from "@/lib/flags.server";
 import { primaryCta } from "@/lib/flags";
@@ -31,6 +32,7 @@ export default async function HomePage() {
       </section>
       <ServiceCategories categories={categories} media={media} />
       <Faq />
+      <ContactSection />
       <CtaBand image={media["home.cta"]} cta={cta} />
     </>
   );

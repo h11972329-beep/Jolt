@@ -56,8 +56,8 @@ on conflict do nothing;
 ```
 
 - **إيقاف حساب:** `update public.users set status = 'suspended' where email = '...';`. عند الدخول التالي يُسجَّل خروجه وتظهر له رسالة الإيقاف.
-- **تأكيد البريد:** معطّل حالياً من لوحة Supabase (Authentication ← Sign In / Providers ← Email ← Confirm email) إلى أن يُربط مزود بريد. الكود يعمل في الحالتين.
-- **روابط البريد:** أضف `https://<نطاقك>/auth/callback` إلى Authentication ← URL Configuration ← Redirect URLs، واضبط Site URL على نطاقك.
+- **تأكيد البريد:** يُنصح بتعطيله من لوحة Supabase (Authentication ← Sign In / Providers ← Email ← Confirm email) إلى أن يُربط مزود بريد، لأن البريد المدمج لا يصل إلا لأعضاء فريق المشروع. الكود يعمل في الحالتين: عند تفعيله تظهر رسالة "أرسلنا رابط تأكيد إلى بريدك".
+- **روابط البريد:** أضف `https://<نطاقك>/auth/callback**` (بالنجمتين، لأن الرابط يحمل `?next=`) إلى Authentication ← URL Configuration ← Redirect URLs، واضبط Site URL على نطاقك.
 
 ## مفاتيح التشغيل (feature_flags)
 تبدأ كلها في الوضع الآمن: `stay_bookings`، `online_payments`، `services_marketplace`، `public_marketing` مغلقة.

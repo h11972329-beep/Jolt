@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getFlags } from "@/lib/flags.server";
 import { parseEmailOnly, parseLogin, parseNewPassword, parseSignup } from "@/lib/auth/schemas";
-import { authErrorMessage } from "@/lib/auth/errors";
+import { authErrorMessage, signupErrorMessage } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/redirect";
 import { homeForRoles } from "@/lib/auth/roles";
 import { loadProfile } from "@/lib/auth/profile.server";
@@ -44,7 +44,11 @@ export async function signUp(role: "owner" | "provider", _prev: AuthState, form:
       emailRedirectTo: `${siteUrl()}/auth/callback?next=/${role}`,
     },
   });
-  if (error) return { ok: false, errors: { form: authErrorMessage(error) }, values };
+  if (error) {
+    // The cached flags may be stale; ask the database directly before choosing the copy.
+    const { data: open } = await sb.rpc("flag", { k: role === "owner" ? "owner_signup" : "provider_signup" });
+    return { ok: false, errors: { form: signupErrorMessage(error, open !== false) }, values };
+  }
   if (!data.session) return { ok: true, needsConfirmation: true, message: "أرسلنا رابط تأكيد إلى بريدك", values: { email } };
   redirect(`/${role}`);
 }

@@ -15,6 +15,7 @@ export type Access = { ok: true } | { redirect: string; signOut?: true };
 export function decideAccess(user: { roles: readonly AppRole[]; status: string } | null, area: Area): Access {
   if (!user) return { redirect: `/login?next=${encodeURIComponent(`/${area}`)}` };
   if (user.status === "suspended") return { signOut: true, redirect: "/login?error=suspended" };
+  if (user.roles.length === 0) return { signOut: true, redirect: "/login" };
   if (user.roles.includes("super_admin")) return { ok: true };
   if (area !== "admin" && user.roles.includes(area)) return { ok: true };
   return { redirect: homeForRoles(user.roles) };

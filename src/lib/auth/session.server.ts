@@ -23,7 +23,9 @@ export async function requireRole(area: Area): Promise<CurrentUser> {
   const access = decideAccess(user, area);
   if ("redirect" in access) {
     // Server Components cannot clear cookies; the sign-out route can.
-    redirect(access.signOut ? "/auth/signout?reason=suspended" : access.redirect);
+    redirect(
+      !access.signOut ? access.redirect : access.redirect.includes("suspended") ? "/auth/signout?reason=suspended" : "/auth/signout",
+    );
   }
   return user!;
 }

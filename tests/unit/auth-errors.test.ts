@@ -18,3 +18,12 @@ test.each([
 ])("%j → %s", (err, msg) => {
   expect(authErrorMessage(err)).toBe(msg);
 });
+
+import { signupErrorMessage } from "@/lib/auth/errors";
+
+test("trigger refusal (generic GoTrue 500) while the flag is now closed → closed copy", () => {
+  const gotrue = { code: "unexpected_failure", status: 500, message: "Database error saving new user" };
+  expect(signupErrorMessage(gotrue, false)).toBe("التسجيل مغلق حالياً");
+  expect(signupErrorMessage(gotrue, true)).toBe("حدث خطأ غير متوقع، حاول مرة أخرى");
+  expect(signupErrorMessage({ code: "email_exists" }, false)).toBe("هذا البريد مسجل مسبقاً، سجّل الدخول بدلاً من ذلك");
+});

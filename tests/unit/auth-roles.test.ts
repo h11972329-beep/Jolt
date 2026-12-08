@@ -35,3 +35,8 @@ test("matching role → ok", () => {
   expect(decideAccess(u(["owner"]), "owner")).toEqual({ ok: true });
   expect(decideAccess(u(["super_admin"]), "admin")).toEqual({ ok: true });
 });
+
+test("a user with no roles is signed out instead of looping", () => {
+  expect(decideAccess(u([]), "owner")).toEqual({ signOut: true, redirect: "/login" });
+  expect(decideAccess(u([]), "admin")).toEqual({ signOut: true, redirect: "/login" });
+});

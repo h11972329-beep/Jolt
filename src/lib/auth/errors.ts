@@ -23,3 +23,13 @@ export function authErrorMessage(err: { code?: string; message?: string; status?
   if (err.status === 429) return RATE;
   return "حدث خطأ غير متوقع، حاول مرة أخرى";
 }
+
+/**
+ * Signup error copy. When the signup flag trigger refuses, Supabase Auth answers with a generic 500
+ * (the Postgres message is not passed on), so the caller re-reads the flag uncached and passes it here.
+ */
+export function signupErrorMessage(err: { code?: string; message?: string; status?: number }, flagOpen: boolean): string {
+  const generic = err.code === "unexpected_failure" || (err.status ?? 0) >= 500;
+  if (generic && !flagOpen) return "التسجيل مغلق حالياً";
+  return authErrorMessage(err);
+}

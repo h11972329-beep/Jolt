@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { as, createUser, db, expectDenied, makeAdmin } from "./helpers";
+import { as, createUser, db, expectDenied, expectError, makeAdmin } from "./helpers";
 import { createProperty } from "./fixtures";
 
 let c: pg.Client;
@@ -68,10 +68,44 @@ test("owner cannot upload into another owner's property folder", async () => {
     c.query("insert into storage.objects (bucket_id, name) values ('property-images', 'not-a-uuid/a.webp')")));
 });
 
-test("anon can read public bucket objects", async () => {
-  const r = await as(c, null, () => c.query("select count(*)::int n from storage.objects where bucket_id in ('site-media','property-images')"));
-  expect(r.rows[0].n).toBeGreaterThanOrEqual(0);
-  await expectDenied(as(c, null, () => c.query("delete from storage.objects where bucket_id = 'site-media'").then((x) => {
-    if (x.rowCount === 0) throw Object.assign(new Error("permission denied"), { code: "42501" });
-  })));
+test("anon cannot list bucket objects (public URLs need no SELECT)", async () => {
+  const admin = await createUser(c, { role: "owner" });
+  await makeAdmin(c, admin);
+  await as(c, admin, () => c.query("insert into storage.objects (bucket_id, name) values ('site-media', 'home/listed.webp')"));
+  const r = await as(c, null, () => c.query("select count(*)::int n from storage.objects"));
+  expect(r.rows[0].n).toBe(0);
+});
+
+test("owner sees only own property objects", async () => {
+  const a = await createUser(c, { role: "owner" });
+  const b = await createUser(c, { role: "owner" });
+  const pa = await createProperty(c, a);
+  const pb = await createProperty(c, b);
+  await as(c, a, () => c.query("insert into storage.objects (bucket_id, name) values ('property-images', $1)", [`${pa}/a.webp`]));
+  await as(c, b, () => c.query("insert into storage.objects (bucket_id, name) values ('property-images', $1)", [`${pb}/b.webp`]));
+  const r = await as(c, a, () => c.query("select name from storage.objects where bucket_id = 'property-images' and name like $1 or name like $2", [`${pa}/%`, `${pb}/%`]));
+  expect(r.rows.map((x) => x.name)).toEqual([`${pa}/a.webp`]);
+});
+
+test("owner cannot write site-media or nested property paths; anon cannot write property-images", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const p = await createProperty(c, owner);
+  await expectDenied(as(c, owner, () => c.query("insert into storage.objects (bucket_id, name) values ('site-media', 'x.webp')")));
+  await expectDenied(as(c, owner, () => c.query("insert into storage.objects (bucket_id, name) values ('property-images', $1)", [`${p}/sub/a.webp`])));
+  await expectDenied(as(c, null, () => c.query("insert into storage.objects (bucket_id, name) values ('property-images', $1)", [`${p}/a.webp`])));
+});
+
+test("buckets accept only images up to 5 MB", async () => {
+  const { rows } = await c.query("select id, file_size_limit, allowed_mime_types from storage.buckets where id in ('site-media','property-images') order by id");
+  expect(rows).toHaveLength(2);
+  for (const r of rows) {
+    expect(Number(r.file_size_limit)).toBe(5 * 1024 * 1024);
+    expect([...r.allowed_mime_types].sort()).toEqual(["image/avif", "image/jpeg", "image/png", "image/webp"]);
+  }
+});
+
+test("inquiry phone and email lengths are bounded even outside the form", async () => {
+  const base = { name: "س", message: "م" };
+  await expectError(as(c, null, () => c.query("insert into public.inquiries (name, message, phone) values ($1, $2, $3)", [base.name, base.message, "0".repeat(21)])), "23514");
+  await expectError(as(c, null, () => c.query("insert into public.inquiries (name, message, email) values ($1, $2, $3)", [base.name, base.message, "a".repeat(250) + "@b.co"])), "23514");
 });

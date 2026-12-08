@@ -1,9 +1,9 @@
 /** All money is integer halalas (1 SAR = 100 halalas). Never use floats for money. */
 
-const ARABIC_DIGITS = /[٠-٩]/g;
+import { toLatinDigits } from "@/lib/digits";
 
 function normalizeDigits(s: string): string {
-  return s.replace(ARABIC_DIGITS, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", ".");
+  return toLatinDigits(s).replace("٫", ".");
 }
 
 export function toHalalas(sar: number | string): number {

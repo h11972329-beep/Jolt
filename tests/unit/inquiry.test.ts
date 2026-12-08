@@ -38,6 +38,11 @@ describe("inquiry validation", () => {
     });
   });
 
+  test("Arabic-Indic and Persian digits are accepted", () => {
+    expect(parseInquiry({ ...ok, phone: "٠٥٥١٢٣٤٥٦٧" })).toMatchObject({ ok: true, data: { phone: "0551234567" } });
+    expect(parseInquiry({ ...ok, phone: "۰۵۵۱۲۳۴۵۶۷" })).toMatchObject({ ok: true, data: { phone: "0551234567" } });
+  });
+
   test("email-only inquiry is valid", () => {
     const r = parseInquiry({ ...ok, phone: "", email: " A@B.co " });
     expect(r).toEqual({ ok: true, data: { name: "سارة", phone: null, email: "a@b.co", message: "أرغب بمعرفة المزيد" } });

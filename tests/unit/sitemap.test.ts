@@ -18,11 +18,22 @@ describe("SEO files", () => {
     for (const { url } of sitemap()) expect(url).not.toMatch(/\/(design|owner|provider\/|admin|p\/|api)/);
   });
 
+  test("robots never blocks a page listed in the sitemap", () => {
+    vi.stubEnv("APP_URL", "https://jolt.sa");
+    const r = robots();
+    const rules = Array.isArray(r.rules) ? r.rules[0] : r.rules;
+    const disallow = ([] as string[]).concat(rules.disallow ?? []);
+    for (const { url } of sitemap()) {
+      const path = new URL(url).pathname;
+      expect(disallow.filter((d) => path.startsWith(d))).toEqual([]);
+    }
+  });
+
   test("robots disallows app areas and points to the sitemap", () => {
     vi.stubEnv("APP_URL", "https://jolt.sa");
     const r = robots();
     const rules = Array.isArray(r.rules) ? r.rules[0] : r.rules;
-    expect(rules.disallow).toEqual(expect.arrayContaining(["/design", "/owner", "/provider", "/admin", "/api"]));
+    expect(rules.disallow).toEqual(expect.arrayContaining(["/design", "/owner", "/provider/", "/admin", "/api"]));
     expect(r.sitemap).toBe("https://jolt.sa/sitemap.xml");
   });
 });

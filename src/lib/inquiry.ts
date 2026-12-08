@@ -1,13 +1,14 @@
 import { z } from "zod";
+import { toLatinDigits } from "@/lib/digits";
 
 export type InquiryField = "name" | "phone" | "email" | "message" | "form";
 export type InquiryErrors = Partial<Record<InquiryField, string>>;
 export type InquiryData = { name: string; phone: string | null; email: string | null; message: string };
 export type InquiryResult = { ok: true; data: InquiryData } | { ok: true; spam: true } | { ok: false; errors: InquiryErrors };
 
-/** 05XXXXXXXX or +9665XXXXXXXX / 9665XXXXXXXX / 009665XXXXXXXX, spaces and dashes ignored → 05XXXXXXXX. */
+/** Arabic/Persian digits accepted. 05XXXXXXXX or +9665XXXXXXXX / 9665XXXXXXXX / 009665XXXXXXXX, spaces and dashes ignored → 05XXXXXXXX. */
 export function normalizeSaudiMobile(input: string): string | null {
-  const s = input.replace(/[\s-]/g, "");
+  const s = toLatinDigits(input).replace(/[\s-]/g, "");
   const m = s.match(/^(?:\+?966|00966|0)(5\d{8})$/);
   return m ? `0${m[1]}` : null;
 }

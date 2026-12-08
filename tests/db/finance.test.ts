@@ -124,8 +124,9 @@ test("owner B cannot read owner A bank account", async () => {
 
 test("duplicate bank_txn_id on receipts rejected", async () => {
   const pay = await c.query("insert into public.payments (gateway, purpose, amount, status, is_test) values ('bank_transfer', 'booking', 100000, 'receipt_review', true) returning id");
-  await c.query("insert into public.transfer_receipts (payment_id, file_path, bank_txn_id) values ($1, 'r/1.jpg', 'TXN-123')", [pay.rows[0].id]);
-  await expectError(c.query("insert into public.transfer_receipts (payment_id, file_path, bank_txn_id) values ($1, 'r/2.jpg', 'TXN-123')", [pay.rows[0].id]), "23505");
+  const txnId = `TXN-${Date.now()}-${Math.random()}`;
+  await c.query("insert into public.transfer_receipts (payment_id, file_path, bank_txn_id) values ($1, 'r/1.jpg', $2)", [pay.rows[0].id, txnId]);
+  await expectError(c.query("insert into public.transfer_receipts (payment_id, file_path, bank_txn_id) values ($1, 'r/2.jpg', $2)", [pay.rows[0].id, txnId]), "23505");
 });
 
 test("only admins manage commission rules", async () => {

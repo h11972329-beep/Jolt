@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description:
     "استقبل حجوزاتك إلكترونياً، واعرض خدماتك الإضافية، واحصل على مستحقاتك تلقائياً.",
   applicationName: "Jolt",
+  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
+  openGraph: { type: "website", locale: "ar_SA", siteName: "Jolt" },
 };
 
 export const viewport: Viewport = {

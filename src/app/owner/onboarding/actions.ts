@@ -99,7 +99,8 @@ export async function saveStep(id: string, step: StepKey, _prev: StepState, form
       await sb.from("pricing_rules").delete().eq("property_id", id).eq("kind", "base");
       await sb.from("pricing_rules").delete().eq("property_id", id).eq("kind", "weekday").contains("weekdays", WEEKEND).containedBy("weekdays", WEEKEND);
       const rules = [
-        ...(d.basePrice !== null ? [{ property_id: id, kind: "base", price: d.basePrice }] : []),
+        // Same keys on every row: a bulk insert sends NULL (not the column default) for keys a row lacks.
+        ...(d.basePrice !== null ? [{ property_id: id, kind: "base", weekdays: null, price: d.basePrice, priority: 0 }] : []),
         ...(d.weekendPrice !== null ? [{ property_id: id, kind: "weekday", weekdays: WEEKEND, price: d.weekendPrice, priority: 10 }] : []),
       ];
       if (rules.length) {

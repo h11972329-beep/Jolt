@@ -15,6 +15,8 @@ export function MonthlyChart({ data }: { data: { month: string; count: number }[
   const barW = Math.min(40, band - gap);
   const y = (v: number) => top + plotH - (v / max) * plotH;
   const empty = data.every((d) => d.count === 0);
+  // Arabic reads right to left, so the oldest month sits on the right.
+  const slot = (i: number) => data.length - 1 - i;
 
   return (
     <figure className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -27,26 +29,26 @@ export function MonthlyChart({ data }: { data: { month: string; count: number }[
           {ticks.map((t) => (
             <g key={t}>
               <line x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeWidth={1} />
-              <text x={W} y={y(t) - 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">{t}</text>
+              <text x={0} y={y(t) - 4} textAnchor="start" fontSize={11} fill="var(--color-muted)">{t}</text>
             </g>
           ))}
           {data.map((d, i) => {
-            const x = i * band + (band - barW) / 2;
+            const x = slot(i) * band + (band - barW) / 2;
             const h = Math.max(0, y(0) - y(d.count));
             return (
               <g key={d.month} tabIndex={0} role="presentation" onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
                 onFocus={() => setActive(i)} onBlur={() => setActive(null)} className="outline-none">
-                <rect x={i * band} y={top} width={band} height={plotH} fill="transparent" />
+                <rect x={slot(i) * band} y={top} width={band} height={plotH} fill="transparent" />
                 {h >= 4 && <path d={`M${x},${y(0)} v${-(h - 4)} q0,-4 4,-4 h${barW - 8} q4,0 4,4 v${h - 4} z`} fill="var(--color-jolt)" opacity={active === null || active === i ? 1 : 0.55} />}
                 {h > 0 && h < 4 && <rect x={x} y={y(0) - h} width={barW} height={h} fill="var(--color-jolt)" />}
-                <text x={i * band + band / 2} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--color-muted)">{label(d.month)}</text>
+                <text x={slot(i) * band + band / 2} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--color-muted)">{label(d.month)}</text>
               </g>
             );
           })}
         </svg>
         {active !== null && (
           <div role="status" className="pointer-events-none absolute -translate-x-1/2 rounded-control bg-navy px-2.5 py-1 text-xs text-white shadow-lift"
-            style={{ left: `${((active + 0.5) / data.length) * 100}%`, top: 0 }} dir="rtl">
+            style={{ left: `${((slot(active) + 0.5) / data.length) * 100}%`, top: 0 }} dir="rtl">
             {label(data[active].month)}: {data[active].count} حجز
           </div>
         )}

@@ -12,3 +12,6 @@ test("older draft is ignored", () => {
 test("no draft", () => {
   expect(mergeDraft(saved, null, "2026-12-08T12:00:00Z", null)).toEqual(saved);
 });
+test("a draft wins when nothing has been saved yet (new property)", () => {
+  expect(mergeDraft({}, { name: "جديد" }, "", "2026-12-08T11:00:00Z")).toEqual({ name: "جديد" });
+});

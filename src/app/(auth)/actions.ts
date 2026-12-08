@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getFlags } from "@/lib/flags.server";
-import { parseLogin, parseSignup } from "@/lib/auth/schemas";
+import { parseEmailOnly, parseLogin, parseNewPassword, parseSignup } from "@/lib/auth/schemas";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/redirect";
 import { homeForRoles } from "@/lib/auth/roles";
@@ -16,6 +16,8 @@ export type AuthState = {
   values?: { fullName?: string; phone?: string; email?: string };
   needsConfirmation?: boolean;
   message?: string;
+  /** Where the client goes after a success it confirms with a toast. */
+  redirectTo?: string;
 };
 
 const SUSPENDED = "تم إيقاف حسابك، تواصل مع Jolt";
@@ -68,4 +70,37 @@ export async function logOut(): Promise<void> {
   const sb = await createServerSupabase();
   await sb.auth.signOut();
   redirect("/");
+}
+
+const RESET_SENT = "إذا كان البريد مسجلاً فستصلك رسالة لإعادة التعيين";
+
+/** Sends a reset link. Answers the same whether or not the email has an account (no enumeration). */
+export async function requestReset(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const values = { email: text(form, "email") };
+  const parsed = parseEmailOnly(values);
+  if (!parsed.ok) return { ok: false, errors: parsed.errors, values };
+  const sb = await createServerSupabase();
+  const { error } = await sb.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`,
+  });
+  // Only throttling is reported; any other outcome looks like success.
+  if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
+    return { ok: false, errors: { form: authErrorMessage(error) }, values };
+  }
+  return { ok: true, message: RESET_SENT, values };
+}
+
+export async function updatePassword(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const parsed = parseNewPassword({ password: text(form, "password"), confirm: text(form, "confirm") });
+  if (!parsed.ok) return { ok: false, errors: parsed.errors };
+  const sb = await createServerSupabase();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return { ok: false, errors: { form: "انتهت صلاحية الرابط" } };
+  const { error } = await sb.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    const msg = error.code === "same_password" ? "اختر كلمة مرور مختلفة عن السابقة" : authErrorMessage(error);
+    return { ok: false, errors: { form: msg } };
+  }
+  const profile = await loadProfile(sb, auth.user.id);
+  return { ok: true, message: "تم تغيير كلمة المرور", redirectTo: homeForRoles(profile?.roles ?? []) };
 }

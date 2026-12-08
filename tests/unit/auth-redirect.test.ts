@@ -11,3 +11,8 @@ test.each([
 ])("rejects %j", (p) => {
   expect(safeNext(p)).toBeNull();
 });
+
+test("allows the password reset page (auth callback target)", () => {
+  expect(safeNext("/reset-password")).toBe("/reset-password");
+  expect(safeNext("/reset-passwordx")).toBeNull();
+});

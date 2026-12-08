@@ -1,6 +1,7 @@
 import { BOOKING_STATUS, ORDER_STATUS, PAYMENT_STATUS } from "@/lib/status";
 import { render, screen } from "@testing-library/react";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Stepper } from "@/components/ui/stepper";
 
 test("every booking status has a label", () => {
   for (const s of ["pending_payment","pending_approval","confirmed","rejected","cancelled","completed","expired"])
@@ -17,4 +18,12 @@ test("payment labels from spec", () => {
 test("StatusBadge renders label", () => {
   render(<StatusBadge kind="booking" status="confirmed" />);
   expect(screen.getByText("مؤكد")).toBeInTheDocument();
+});
+test("property status labels", () => {
+  render(<StatusBadge kind="property" status="pending_review" />);
+  expect(screen.getByText("قيد المراجعة")).toBeInTheDocument();
+});
+test("stepper shows the given progress, not completed/steps", () => {
+  render(<Stepper steps={[{ key: "a", label: "أ" }, { key: "b", label: "ب" }]} current={0} completed={["a"]} progress={100} />);
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
 });

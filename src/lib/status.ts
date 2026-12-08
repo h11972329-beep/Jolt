@@ -42,3 +42,12 @@ export const PAYMENT_STATUS: StatusMap<PaymentStatus> = {
   partially_refunded: { label: "مسترد جزئياً", tone: "gray" },
   disputed: { label: "نزاع", tone: "red" },
 };
+
+export type PropertyStatus = "draft" | "pending_review" | "active" | "suspended";
+
+export const PROPERTY_STATUS: StatusMap<PropertyStatus> = {
+  draft: { label: "مسودة", tone: "gray" },
+  pending_review: { label: "قيد المراجعة", tone: "amber" },
+  active: { label: "نشط", tone: "green" },
+  suspended: { label: "موقوف", tone: "red" },
+};

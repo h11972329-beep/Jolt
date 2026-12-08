@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { HexCheck } from "./hex-check";
 
@@ -5,11 +6,15 @@ export interface StepperProps {
   steps: { key: string; label: string }[];
   current: number;
   completed: string[];
+  /** Overrides the completed/steps percentage (e.g. when some steps are optional). */
+  progress?: number;
+  /** Makes each step a link. */
+  hrefs?: string[];
   className?: string;
 }
 
-export function Stepper({ steps, current, completed, className }: StepperProps) {
-  const pct = steps.length ? Math.round((completed.length / steps.length) * 100) : 0;
+export function Stepper({ steps, current, completed, progress, hrefs, className }: StepperProps) {
+  const pct = progress ?? (steps.length ? Math.round((completed.length / steps.length) * 100) : 0);
   return (
     <div className={cn("w-full", className)}>
       <div className="mb-3 flex items-center justify-between text-sm">
@@ -30,17 +35,20 @@ export function Stepper({ steps, current, completed, className }: StepperProps) 
         {steps.map((s, i) => {
           const done = completed.includes(s.key);
           const active = i === current;
-          return (
-            <li
-              key={s.key}
-              aria-current={active ? "step" : undefined}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium",
-                active ? "border-jolt bg-jolt-50 text-jolt" : "border-line bg-white text-muted",
-              )}
-            >
+          const chip = cn(
+            "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium",
+            active ? "border-jolt bg-jolt-50 text-jolt" : "border-line bg-white text-muted",
+            hrefs && !active && "hover:border-jolt hover:text-jolt",
+          );
+          const body = (
+            <>
               {done ? <HexCheck className="size-4" /> : <span className="grid size-4 place-items-center text-[10px]">{i + 1}</span>}
               {s.label}
+            </>
+          );
+          return (
+            <li key={s.key} aria-current={active ? "step" : undefined}>
+              {hrefs?.[i] ? <Link href={hrefs[i]} className={chip}>{body}</Link> : <span className={chip}>{body}</span>}
             </li>
           );
         })}

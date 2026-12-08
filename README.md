@@ -42,6 +42,23 @@ insert into public.user_roles (user_id, role_id)
 select '<your-user-id>', id from public.roles where key = 'super_admin';
 ```
 
+## الحسابات والأدوار
+
+- **المالك** يسجّل من `/signup/owner`، و**مقدم الخدمة** من `/signup/provider`. يغلق المفتاحان `owner_signup` و`provider_signup` التسجيل، حتى لو جاءت المحاولة مباشرة عبر Supabase Auth.
+- بعد الدخول يذهب كل مستخدم إلى لوحته: `/owner` أو `/provider` أو `/admin`.
+- **مدير المنصة (super_admin)** لا يُنشأ من الموقع أبداً. سجّل حساباً عادياً، ثم شغّل في SQL Editor في Supabase:
+
+```sql
+insert into public.user_roles (user_id, role_id)
+select u.id, r.id from public.users u, public.roles r
+where u.email = 'admin@example.com' and r.key = 'super_admin'
+on conflict do nothing;
+```
+
+- **إيقاف حساب:** `update public.users set status = 'suspended' where email = '...';`. عند الدخول التالي يُسجَّل خروجه وتظهر له رسالة الإيقاف.
+- **تأكيد البريد:** معطّل حالياً من لوحة Supabase (Authentication ← Sign In / Providers ← Email ← Confirm email) إلى أن يُربط مزود بريد. الكود يعمل في الحالتين.
+- **روابط البريد:** أضف `https://<نطاقك>/auth/callback` إلى Authentication ← URL Configuration ← Redirect URLs، واضبط Site URL على نطاقك.
+
 ## مفاتيح التشغيل (feature_flags)
 تبدأ كلها في الوضع الآمن: `stay_bookings`، `online_payments`، `services_marketplace`، `public_marketing` مغلقة.
 لا يستقبل أي عقار حجوزات إلا إذا فعّل مدير المنصة `bookings_enabled` بعد التحقق من الترخيص.

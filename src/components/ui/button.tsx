@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export const buttonVariants = cva(
+const buttonCva = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-semibold transition-all duration-150 disabled:pointer-events-none disabled:opacity-55 active:scale-[0.98] [&_svg]:size-[1.1em] [&_svg]:shrink-0",
   {
     variants: {
@@ -27,9 +27,14 @@ export const buttonVariants = cva(
   },
 );
 
+/** Button classes; a `className` here is merged (tailwind-merge), so e.g. `hidden` overrides the base `inline-flex`. */
+export function buttonVariants(props?: Parameters<typeof buttonCva>[0]): string {
+  return cn(buttonCva(props));
+}
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+    VariantProps<typeof buttonCva> {
   asChild?: boolean;
   loading?: boolean;
 }

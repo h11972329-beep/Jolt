@@ -36,7 +36,7 @@ export default async function ProvidersPage() {
             </p>
             <div className="mt-8">
               {flags.provider_signup ? (
-                <Link href="/contact" className={buttonVariants({ size: "lg" })}>سجّل كمقدم خدمة</Link>
+                <Link href="/signup/provider" className={buttonVariants({ size: "lg" })}>سجّل كمقدم خدمة</Link>
               ) : (
                 <Badge tone="gold">قريباً</Badge>
               )}

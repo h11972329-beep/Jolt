@@ -30,6 +30,6 @@ describe("flags", () => {
   });
 
   test("CTA is subscription when public marketing is on", () => {
-    expect(primaryCta({ ...FLAG_DEFAULTS, public_marketing: true })).toEqual({ label: "ابدأ اشتراكك", href: "/signup" });
+    expect(primaryCta({ ...FLAG_DEFAULTS, public_marketing: true })).toEqual({ label: "ابدأ اشتراكك", href: "/signup/owner" });
   });
 });

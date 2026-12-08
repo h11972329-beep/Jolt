@@ -5,7 +5,12 @@ const PORT = process.env.E2E_PORT ?? "3100";
 let proc: ChildProcess | undefined;
 
 export async function setup() {
-  proc = spawn("npx", ["next", "start", "-p", PORT], { stdio: "ignore", detached: true });
+  proc = spawn("npx", ["next", "start", "-p", PORT], {
+    stdio: "ignore",
+    detached: true,
+    // Vitest sets NODE_ENV=test, under which Next skips .env.local; run the server as in production.
+    env: { ...process.env, NODE_ENV: "production" },
+  });
   const url = `http://localhost:${PORT}`;
   for (let i = 0; i < 120; i++) {
     try {

@@ -22,6 +22,6 @@ export function flagsFromRows(rows: { key: string; enabled: boolean }[]): Flags 
 /** The homepage's main call to action: public signup only once Jolt opens public marketing. */
 export function primaryCta(flags: Flags): { label: string; href: string } {
   return flags.public_marketing
-    ? { label: "ابدأ اشتراكك", href: "/signup" }
+    ? { label: "ابدأ اشتراكك", href: "/signup/owner" }
     : { label: "سجّل اهتمامك", href: "/contact" };
 }

@@ -23,7 +23,12 @@ export function MobileNav({ cta }: { cta: { label: string; href: string } }) {
           ))}
         </nav>
         <SheetClose asChild>
-          <Link href={cta.href} className={buttonVariants({ size: "lg", className: "mt-6 w-full" })}>
+          <Link href="/login" className={buttonVariants({ variant: "outline", size: "lg", className: "mt-6 w-full" })}>
+            تسجيل الدخول
+          </Link>
+        </SheetClose>
+        <SheetClose asChild>
+          <Link href={cta.href} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
             {cta.label}
           </Link>
         </SheetClose>

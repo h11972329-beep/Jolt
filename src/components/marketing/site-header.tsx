@@ -19,6 +19,9 @@ export function SiteHeader({ cta }: { cta: { label: string; href: string } }) {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm", className: "hidden sm:inline-flex" })}>
+            تسجيل الدخول
+          </Link>
           <Link href={cta.href} className={buttonVariants({ size: "sm", className: "hidden sm:inline-flex" })}>
             {cta.label}
           </Link>

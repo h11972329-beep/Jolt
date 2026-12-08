@@ -1,0 +1,19 @@
+-- 0010 signup flags: the owner_signup / provider_signup flags are enforced where accounts are created,
+-- so closing signup also holds against direct calls to the Supabase Auth API.
+
+create or replace function public.handle_new_auth_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  requested text := new.raw_user_meta_data ->> 'role';
+  granted public.app_role := case when requested in ('owner', 'provider') then requested::public.app_role else 'owner' end;
+begin
+  if not public.flag(case when granted = 'provider' then 'provider_signup' else 'owner_signup' end) then
+    raise exception 'SIGNUP_CLOSED' using errcode = '42501';
+  end if;
+  insert into public.users (id, full_name, phone, email)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), coalesce(new.phone, new.raw_user_meta_data ->> 'phone'), new.email);
+  insert into public.user_roles (user_id, role_id) select new.id, id from public.roles where key = granted;
+  return new;
+end $$;
+
+revoke execute on function public.handle_new_auth_user() from public, anon, authenticated;

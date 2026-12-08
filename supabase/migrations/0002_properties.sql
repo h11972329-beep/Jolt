@@ -89,7 +89,7 @@ $$;
 -- Fields only Jolt admins may change: licensing, booking enablement, activation/suspension.
 create or replace function public.guard_property_admin_fields() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
   if new.bookings_enabled is distinct from old.bookings_enabled
@@ -105,7 +105,7 @@ create trigger properties_guard before update on public.properties
 
 create or replace function public.guard_property_insert() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
   if new.bookings_enabled or new.license_approved_at is not null or new.status not in ('draft', 'pending_review') then

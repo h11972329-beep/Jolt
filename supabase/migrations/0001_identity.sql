@@ -1,5 +1,12 @@
 -- 0001 identity: profiles, roles, helper functions, RLS.
 
+-- Extensions live in the `extensions` schema, as on Supabase (which keeps it on the search_path).
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists citext with schema extensions;
+create extension if not exists btree_gist with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+
 create type public.app_role as enum ('super_admin', 'owner', 'provider');
 
 create table public.roles (
@@ -55,6 +62,14 @@ language sql stable security definer set search_path = public as $$
   select public.has_role('super_admin')
 $$;
 
+-- Trust is decided from the caller's JWT role, never from current_user: inside a SECURITY DEFINER
+-- function current_user is the function owner, which would silently skip every guard.
+-- Trusted: admins, service_role JWTs, and direct DB sessions with no JWT (migrations, server jobs).
+create or replace function public.is_trusted_caller() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(auth.role(), '') not in ('anon', 'authenticated') or public.is_admin()
+$$;
+
 -- Profile + role on signup. Signup metadata may only request owner or provider.
 create or replace function public.handle_new_auth_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -74,7 +89,7 @@ create trigger on_auth_user_created after insert on auth.users
 -- Only admins may change account status.
 create or replace function public.guard_user_status() returns trigger language plpgsql as $$
 begin
-  if new.status is distinct from old.status and not public.is_admin() and current_user not in ('postgres', 'service_role') then
+  if new.status is distinct from old.status and not public.is_trusted_caller() then
     raise exception 'STATUS_ADMIN_ONLY' using errcode = '42501';
   end if;
   return new;

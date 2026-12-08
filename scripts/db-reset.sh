@@ -15,10 +15,8 @@ if ! psql -d postgres -tAc 'select 1' >/dev/null 2>&1; then
 fi
 
 psql -q -d postgres -c "drop database if exists ${DB_NAME} with (force)" -c "create database ${DB_NAME}"
-psql -q -d "${DB_NAME}" -v ON_ERROR_STOP=1 \
-  -c "create extension if not exists pgcrypto" \
-  -c "create extension if not exists btree_gist" \
-  -c "create extension if not exists citext"
+# Mirror Supabase: extensions schema on the search_path (migrations create the extensions there).
+psql -q -d postgres -c "alter database ${DB_NAME} set search_path = public, extensions"
 psql -q -d "${DB_NAME}" -v ON_ERROR_STOP=1 -f supabase/shim/auth_shim.sql
 for f in supabase/migrations/*.sql; do
   [ -e "$f" ] || continue

@@ -129,7 +129,7 @@ create table public.service_orders (
   arrived_at timestamptz,
   completed_at timestamptz,
   commission_snapshot jsonb,
-  tracking_token text not null unique default encode(gen_random_bytes(24), 'hex'),
+  tracking_token text not null unique default encode(extensions.gen_random_bytes(24), 'hex'),
   is_test boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -141,16 +141,36 @@ create index service_orders_respond_idx on public.service_orders (respond_by) wh
 create trigger service_orders_touch before update on public.service_orders
   for each row execute function public.touch_updated_at();
 
--- Providers may only move their order through its lifecycle.
+-- Providers may only move their order through its lifecycle; lifecycle timestamps are server-set.
+-- awaiting_provider → accepted | rejected; accepted → on_the_way → arrived → completed.
 create or replace function public.guard_order_provider_fields() returns trigger language plpgsql as $$
+declare
+  allowed constant text[] := array['status', 'eta_minutes', 'accepted_at', 'on_the_way_at', 'arrived_at', 'completed_at', 'updated_at'];
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
-  if (to_jsonb(new) - array['status', 'eta_minutes', 'accepted_at', 'on_the_way_at', 'arrived_at', 'completed_at', 'updated_at'])
-     is distinct from
-     (to_jsonb(old) - array['status', 'eta_minutes', 'accepted_at', 'on_the_way_at', 'arrived_at', 'completed_at', 'updated_at']) then
+  if (to_jsonb(new) - allowed) is distinct from (to_jsonb(old) - allowed) then
     raise exception 'PROVIDER_FORBIDDEN_FIELD' using errcode = '42501';
+  end if;
+  new.accepted_at := old.accepted_at;
+  new.on_the_way_at := old.on_the_way_at;
+  new.arrived_at := old.arrived_at;
+  new.completed_at := old.completed_at;
+  if new.status is distinct from old.status then
+    if not ((old.status = 'awaiting_provider' and new.status in ('accepted', 'rejected'))
+         or (old.status = 'accepted' and new.status = 'on_the_way')
+         or (old.status = 'on_the_way' and new.status = 'arrived')
+         or (old.status = 'arrived' and new.status = 'completed')) then
+      raise exception 'INVALID_TRANSITION: % -> %', old.status, new.status using errcode = '42501';
+    end if;
+    case new.status
+      when 'accepted' then new.accepted_at := now();
+      when 'on_the_way' then new.on_the_way_at := now();
+      when 'arrived' then new.arrived_at := now();
+      when 'completed' then new.completed_at := now();
+      else null;
+    end case;
   end if;
   return new;
 end $$;
@@ -159,7 +179,7 @@ create trigger service_orders_guard before update on public.service_orders
 
 create or replace function public.guard_provider_admin_fields() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
   if tg_op = 'INSERT' then
@@ -175,7 +195,7 @@ create trigger service_providers_guard before insert or update on public.service
 -- Providers can deactivate their own services, but only admins publish them.
 create or replace function public.guard_service_admin_fields() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
   if tg_op = 'INSERT' then

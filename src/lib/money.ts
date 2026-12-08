@@ -31,6 +31,8 @@ export function formatSAR(halalas: number): string {
 
 /** Integer split by weights using the largest-remainder method; parts always sum to total. */
 export function splitByRatio(total: number, weights: number[]): number[] {
+  if (!Number.isSafeInteger(total) || total < 0) throw new RangeError("total must be a non-negative integer (halalas)");
+  if (weights.some((w) => !Number.isFinite(w) || w < 0)) throw new RangeError("weights must be non-negative");
   const sum = weights.reduce((a, b) => a + b, 0);
   if (sum <= 0) throw new RangeError("weights must sum to > 0");
   const exact = weights.map((w) => (total * w) / sum);

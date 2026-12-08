@@ -23,3 +23,8 @@ test("splitByRatio preserves total", () => {
 test("splitByRatio with zero weight part", () => {
   expect(splitByRatio(30000, [7333, 2667, 0])).toEqual([21999, 8001, 0]);
 });
+
+test("splitByRatio rejects non-integer totals and negative weights", () => {
+  expect(() => splitByRatio(100.5, [1, 1])).toThrow(RangeError);
+  expect(() => splitByRatio(100, [2, -1])).toThrow(RangeError);
+});

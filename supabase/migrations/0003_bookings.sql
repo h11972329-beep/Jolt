@@ -1,9 +1,9 @@
 -- 0003 bookings: stays with DB-level overlap protection, guests, OTP.
 
 create or replace function public.gen_reference(prefix text) returns text
-language sql volatile as $$
+language sql volatile set search_path = public, extensions as $$
   select prefix || '-' || string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(b, i) % 32), 1), '')
-  from gen_random_bytes(6) b, generate_series(0, 5) i
+  from extensions.gen_random_bytes(6) b, generate_series(0, 5) i
 $$;
 
 create type public.booking_status as enum (
@@ -14,7 +14,8 @@ create table public.bookings (
   id uuid primary key default gen_random_uuid(),
   reference text not null unique default public.gen_reference('JLT'),
   property_id uuid not null references public.properties (id) on delete restrict,
-  stay tstzrange not null check (not isempty(stay) and lower(stay) is not null and upper(stay) is not null),
+  stay tstzrange not null check (not isempty(stay) and lower(stay) is not null and upper(stay) is not null
+    and lower_inc(stay) and not upper_inc(stay)),
   period_id uuid references public.property_periods (id),
   nights int not null default 0 check (nights >= 0),
   subtotal bigint not null check (subtotal >= 0),
@@ -23,7 +24,7 @@ create table public.bookings (
   status public.booking_status not null default 'pending_payment',
   payment_status text not null default 'unpaid',
   hold_expires_at timestamptz,
-  tracking_token text not null unique default encode(gen_random_bytes(24), 'hex'),
+  tracking_token text not null unique default encode(extensions.gen_random_bytes(24), 'hex'),
   source text not null default 'web' check (source in ('web', 'owner_manual')),
   is_test boolean not null default false,
   cancellation_policy_snapshot jsonb,
@@ -38,29 +39,24 @@ create index bookings_hold_idx on public.bookings (hold_expires_at) where status
 create trigger bookings_touch before update on public.bookings
   for each row execute function public.touch_updated_at();
 
--- Owners may change status and their note; money, dates and payment fields are server-only.
+-- Owners may change only status and their note; everything else is server-only.
 create or replace function public.guard_booking_owner_fields() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
-  if new.property_id is distinct from old.property_id
-     or new.stay is distinct from old.stay
-     or new.nights is distinct from old.nights
-     or new.subtotal is distinct from old.subtotal
-     or new.services_total is distinct from old.services_total
-     or new.total is distinct from old.total
-     or new.payment_status is distinct from old.payment_status
-     or new.reference is distinct from old.reference
-     or new.tracking_token is distinct from old.tracking_token
-     or new.source is distinct from old.source
-     or new.is_test is distinct from old.is_test
-     or new.cancellation_policy_snapshot is distinct from old.cancellation_policy_snapshot then
+  if tg_op = 'INSERT' then
+    if new.payment_status <> 'unpaid' or new.is_test or new.source <> 'owner_manual' then
+      raise exception 'OWNER_FORBIDDEN_FIELD' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (to_jsonb(new) - array['status', 'owner_note', 'updated_at']) is distinct from (to_jsonb(old) - array['status', 'owner_note', 'updated_at']) then
     raise exception 'OWNER_FORBIDDEN_FIELD' using errcode = '42501';
   end if;
   return new;
 end $$;
-create trigger bookings_guard before update on public.bookings
+create trigger bookings_guard before insert or update on public.bookings
   for each row execute function public.guard_booking_owner_fields();
 
 create table public.booking_guests (

@@ -117,3 +117,35 @@ test("reference format", async () => {
   const bk = await insertBooking(c, pid, "2027-08-01", "2027-08-02");
   expect(bk.reference).toMatch(/^JLT-[A-HJ-NP-Z2-9]{6}$/);
 });
+
+test("stay must be a [) range", async () => {
+  const { pid } = await freshProperty();
+  await expectError(
+    c.query(
+      "insert into public.bookings (property_id, stay, nights, subtotal, total, status) values ($1, tstzrange('2027-09-01 16:00+03', '2027-09-02 12:00+03', '[]'), 1, 1, 1, 'confirmed')",
+      [pid],
+    ),
+    "23514",
+  );
+});
+
+test("owner cannot move hold expiry or creation time", async () => {
+  const { owner, pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-09-05", "2027-09-06", "pending_approval");
+  await expectError(as(c, owner, () => c.query("update public.bookings set hold_expires_at = '2099-01-01' where id = $1", [bk.id])), "OWNER_FORBIDDEN_FIELD");
+  await expectError(as(c, owner, () => c.query("update public.bookings set created_at = '2000-01-01' where id = $1", [bk.id])), "OWNER_FORBIDDEN_FIELD");
+});
+
+test("owner manual booking cannot be inserted as paid or test", async () => {
+  const { owner, pid } = await freshProperty();
+  const insert = (payment: string, isTest: boolean) =>
+    as(c, owner, () =>
+      c.query(
+        `insert into public.bookings (property_id, stay, nights, subtotal, total, status, source, payment_status, is_test)
+         values ($1, tstzrange('2027-09-10 16:00+03', '2027-09-11 12:00+03'), 1, 1, 1, 'confirmed', 'owner_manual', $2, $3)`,
+        [pid, payment, isTest],
+      ),
+    );
+  await expectError(insert("paid", false), "OWNER_FORBIDDEN_FIELD");
+  await expectError(insert("unpaid", true), "OWNER_FORBIDDEN_FIELD");
+});

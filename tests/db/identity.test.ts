@@ -60,3 +60,14 @@ test("anon sees no users", async () => {
   const rows = await as(c, null, async () => (await c.query("select id from public.users")).rows);
   expect(rows).toEqual([]);
 });
+
+test("migrations install required extensions in the extensions schema", async () => {
+  const { rows } = await c.query(
+    "select extname, extnamespace::regnamespace::text schema from pg_extension where extname in ('citext','btree_gist','pgcrypto') order by extname",
+  );
+  expect(rows).toEqual([
+    { extname: "btree_gist", schema: "extensions" },
+    { extname: "citext", schema: "extensions" },
+    { extname: "pgcrypto", schema: "extensions" },
+  ]);
+});

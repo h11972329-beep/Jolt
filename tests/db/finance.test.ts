@@ -145,3 +145,15 @@ test("payouts visible to their beneficiary only", async () => {
   expect(mine).toEqual([{ amount: 7800 }]);
   expect(theirs).toEqual([]);
 });
+
+test("owner cannot read guest IBAN on refunds or raw gateway payloads", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const city = (await c.query("select id from public.cities limit 1")).rows[0].id;
+  const prop = (await c.query("insert into public.properties (owner_id, slug, name, city_id) values ($1, $2, 'x', $3) returning id", [owner, `fin-${Date.now()}`, city])).rows[0].id;
+  const pay = (await c.query("insert into public.payments (gateway, purpose, property_id, amount, status, raw) values ('bank_transfer', 'booking', $1, 100, 'paid', '{\"secret\":1}') returning id", [prop])).rows[0].id;
+  await c.query("insert into public.refunds (payment_id, amount, reason, customer_iban) values ($1, 100, 'إلغاء', 'SA0380000000608010167519')", [pay]);
+  await expectDenied(as(c, owner, () => c.query("select customer_iban from public.refunds")));
+  await expectDenied(as(c, owner, () => c.query("select raw from public.payments")));
+  const ok = await as(c, owner, async () => (await c.query("select amount::int from public.refunds")).rows);
+  expect(ok).toEqual([{ amount: 100 }]);
+});

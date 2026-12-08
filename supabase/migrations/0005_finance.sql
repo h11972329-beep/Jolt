@@ -213,7 +213,7 @@ create trigger bank_accounts_touch before update on public.bank_accounts
 
 create or replace function public.guard_bank_account() returns trigger language plpgsql as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'service_role') then
+  if public.is_trusted_caller() then
     return new;
   end if;
   if tg_op = 'INSERT' then
@@ -288,6 +288,14 @@ revoke all on
   public.bank_accounts, public.payouts
   from anon;
 grant usage, select on all sequences in schema public to service_role;
+
+-- Clients never read raw gateway payloads or guests' refund IBANs; the server reads them with service_role.
+revoke select on public.payments, public.refunds from authenticated;
+grant select (id, gateway, gateway_payment_id, purpose, booking_id, service_order_id, property_id, payer_user_id, amount,
+              fee_amount, reference, status, is_test, verified_at, verified_by, created_at, updated_at)
+  on public.payments to authenticated;
+grant select (id, payment_id, amount, reason, status, gateway_refund_id, bank_reference, created_by, created_at, updated_at)
+  on public.refunds to authenticated;
 
 create policy commission_rules_admin on public.commission_rules for all to authenticated
   using (public.is_admin()) with check (public.is_admin());

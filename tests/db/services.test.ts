@@ -154,3 +154,39 @@ test("order messages visible to the assigned provider only", async () => {
   const rows = await as(c, pb.user, async () => (await c.query("select * from public.order_messages where order_id = $1", [oid])).rows);
   expect(rows).toEqual([]);
 });
+
+test("provider cannot jump an unpaid order to completed", async () => {
+  const p = await provider();
+  const owner = await createUser(c, { role: "owner" });
+  const prop = await createProperty(c, owner, { status: "active" });
+  const oid = await order(prop, p);
+  await c.query("update public.service_orders set status = 'pending_payment' where id = $1", [oid]);
+  await expectError(as(c, p.user, () => c.query("update public.service_orders set status = 'completed' where id = $1", [oid])), "INVALID_TRANSITION");
+});
+
+test("provider walks the lifecycle and timestamps are server-set", async () => {
+  const p = await provider();
+  const owner = await createUser(c, { role: "owner" });
+  const prop = await createProperty(c, owner, { status: "active" });
+  const oid = await order(prop, p);
+  for (const s of ["accepted", "on_the_way", "arrived", "completed"]) {
+    await as(c, p.user, () => c.query("update public.service_orders set status = $2, completed_at = '2020-01-01' where id = $1", [oid, s]));
+  }
+  const r = (await c.query("select status, completed_at > now() - interval '1 minute' fresh from public.service_orders where id = $1", [oid])).rows[0];
+  expect(r).toEqual({ status: "completed", fresh: true });
+  await expectError(as(c, p.user, () => c.query("update public.service_orders set status = 'refunded' where id = $1", [oid])), "INVALID_TRANSITION");
+});
+
+test("guards still apply inside SECURITY DEFINER functions", async () => {
+  const p = await provider();
+  const owner = await createUser(c, { role: "owner" });
+  const prop = await createProperty(c, owner, { status: "active" });
+  const oid = await order(prop, p);
+  await c.query(`create or replace function public.test_definer_set_price(o uuid) returns void
+    language sql security definer set search_path = public as $$ update public.service_orders set price = 1 where id = o $$`);
+  try {
+    await expectError(as(c, p.user, () => c.query("select public.test_definer_set_price($1)", [oid])), "PROVIDER_FORBIDDEN_FIELD");
+  } finally {
+    await c.query("drop function public.test_definer_set_price(uuid)");
+  }
+});

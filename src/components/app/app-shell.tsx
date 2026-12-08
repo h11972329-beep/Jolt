@@ -12,7 +12,7 @@ const AREA: Record<Area, { label: string; tone: BadgeTone }> = {
   admin: { label: "إدارة Jolt", tone: "gold" },
 };
 
-export function AppShell({ area, name, children }: { area: Area; name: string; children: React.ReactNode }) {
+export function AppShell({ area, name, nav, children }: { area: Area; name: string; nav?: React.ReactNode; children: React.ReactNode }) {
   const a = AREA[area];
   return (
     <>
@@ -32,7 +32,14 @@ export function AppShell({ area, name, children }: { area: Area; name: string; c
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+      {nav ? (
+        <div className="mx-auto flex w-full max-w-6xl flex-1 gap-8 px-4 py-8 pb-24 sm:px-6 lg:pb-8">
+          {nav}
+          <main className="min-w-0 flex-1">{children}</main>
+        </div>
+      ) : (
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+      )}
     </>
   );
 }

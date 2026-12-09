@@ -61,7 +61,12 @@ export default async function OwnerHome() {
                 )}
                 {p.status === "pending_review" && <p className="text-sm text-muted">يراجعه فريق Jolt، سنبلغك فور اعتماده.</p>}
                 {p.status !== "draft" && (
-                  <Link href={`/owner/onboarding/${p.id}/details`} className="text-sm font-semibold text-jolt hover:underline">تعديل البيانات</Link>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-jolt">
+                    <Link href={`/owner/property?p=${p.id}`} className="hover:underline">تعديل البيانات</Link>
+                    <Link href={`/owner/calendar?p=${p.id}`} className="hover:underline">التقويم والأسعار</Link>
+                    <Link href={`/owner/photos?p=${p.id}`} className="hover:underline">الصور</Link>
+                    <Link href={`/owner/share?p=${p.id}`} className="hover:underline">المشاركة و QR</Link>
+                  </div>
                 )}
               </div>
             </li>

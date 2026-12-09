@@ -4,6 +4,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { logOut } from "@/app/(auth)/actions";
+import { LogoutForm } from "@/components/app/logout-form";
 import type { Area } from "@/lib/auth/roles";
 
 const AREA: Record<Area, { label: string; tone: BadgeTone }> = {
@@ -24,11 +25,11 @@ export function AppShell({ area, name, nav, children }: { area: Area; name: stri
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="hidden truncate text-sm font-medium text-ink sm:inline">{name}</span>
             <Badge tone={a.tone}>{a.label}</Badge>
-            <form action={logOut}>
+            <LogoutForm action={logOut}>
               <Button type="submit" variant="ghost" size="sm" aria-label="تسجيل الخروج">
                 <LogOut aria-hidden /> <span className="hidden sm:inline">خروج</span>
               </Button>
-            </form>
+            </LogoutForm>
           </div>
         </div>
       </header>

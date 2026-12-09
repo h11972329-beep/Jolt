@@ -1,20 +1,23 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Home, Images, PlusCircle, Settings, Share2, Ticket, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Home, Images, PlusCircle, Settings, Share2, Ticket, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 type Item = { label: string; icon: LucideIcon; href?: string };
 const ITEMS: Item[] = [
   { label: "الرئيسية", icon: Home, href: "/owner" },
+  { label: "بيانات العقار", icon: Building2, href: "/owner/property" },
+  { label: "التقويم", icon: CalendarDays, href: "/owner/calendar" },
+  { label: "الصور", icon: Images, href: "/owner/photos" },
+  { label: "المشاركة", icon: Share2, href: "/owner/share" },
   { label: "إضافة شاليه", icon: PlusCircle, href: "/owner/onboarding/new" },
   { label: "الحجوزات", icon: Ticket },
-  { label: "التقويم", icon: CalendarDays },
-  { label: "الصور", icon: Images },
-  { label: "المشاركة", icon: Share2 },
   { label: "الأرباح", icon: Wallet },
   { label: "الإعدادات", icon: Settings },
 ];
+
+const MOBILE = ["الرئيسية", "التقويم", "الصور", "المشاركة"];
 
 const isActive = (path: string, href: string) => path === href;
 
@@ -45,7 +48,7 @@ export function OwnerNav() {
       </nav>
       <nav aria-label="قائمة المالك" className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-white/95 backdrop-blur-md lg:hidden">
         <ul className="mx-auto grid max-w-md grid-cols-4">
-          {ITEMS.filter((it) => it.href || it.label === "الحجوزات" || it.label === "الأرباح").map((it) => (
+          {ITEMS.filter((it) => MOBILE.includes(it.label)).map((it) => (
             <li key={it.label}>
               {it.href ? (
                 <Link href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined}

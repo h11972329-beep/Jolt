@@ -7,7 +7,7 @@ const ITEMS: { label: string; icon: NavItem["icon"]; href?: string; prefix?: str
   { label: "الرئيسية", icon: Home, href: "/provider" },
   { label: "الخدمات", icon: Sparkles, href: "/provider/services", prefix: "/provider/services" },
   { label: "الإعداد", icon: ListChecks, href: "/provider/onboarding/business", prefix: "/provider/onboarding" },
-  { label: "الطلبات", icon: ClipboardList },
+  { label: "الطلبات", icon: ClipboardList, href: "/provider/orders", prefix: "/provider/orders" },
   { label: "الأرباح", icon: Wallet },
   { label: "الإعدادات", icon: Settings, href: "/provider/settings" },
 ];

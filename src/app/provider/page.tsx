@@ -7,6 +7,9 @@ import { StageNotice } from "@/components/provider/wizard-frame";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatCard } from "@/components/ui/stat-card";
 import { buttonVariants } from "@/components/ui/button";
+import { loadProviderOrders } from "@/lib/orders/data.server";
+import { LiveRefresh } from "@/components/orders/live-refresh";
+import { NewOrdersAlert } from "@/components/provider/new-orders-alert";
 
 export default async function ProviderHome({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const user = await requireRole("provider");
@@ -36,17 +39,23 @@ export default async function ProviderHome({ searchParams }: { searchParams: Pro
 }
 
 async function ApprovedHome({ providerId }: { providerId: string }) {
-  const rows = await listMyServices(providerId);
+  const [rows, waiting] = await Promise.all([listMyServices(providerId), loadProviderOrders("new")]);
   const count = (s: string) => rows.filter((r) => r.status === s).length;
   return (
     <>
+      <LiveRefresh />
+      {waiting.length > 0
+        ? <NewOrdersAlert orders={waiting} />
+        : <EmptyState icon={ClipboardList} title="لا طلبات جديدة الآن" description="تصلك طلبات الضيوف هنا مع تنبيه صوتي، ولك 15 دقيقة للرد على كل طلب." />}
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="خدمات منشورة" value={String(count("active"))} icon={Sparkles} />
         <StatCard label="قيد المراجعة" value={String(count("pending_review"))} icon={Clock} />
         <StatCard label="معادة للتعديل" value={String(count("inactive"))} icon={ClipboardList} />
       </div>
-      <EmptyState icon={ClipboardList} title="الطلبات قريباً" description="ستصلك طلبات الضيوف هنا مع تنبيه صوتي فور تفعيل سوق الخدمات." />
-      <Link href="/provider/services" className={buttonVariants({ variant: "outline" })}>إدارة الخدمات</Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/provider/orders?tab=active" className={buttonVariants()}>الطلبات الجارية</Link>
+        <Link href="/provider/services" className={buttonVariants({ variant: "outline" })}>إدارة الخدمات</Link>
+      </div>
     </>
   );
 }

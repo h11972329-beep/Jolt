@@ -75,3 +75,30 @@ export async function completeProvider(c: pg.Client, p: { user: string; provider
     return s;
   });
 }
+
+export type Market = {
+  admin: string; owner: string; prop: string; provider: { user: string; providerId: string; cityId: number };
+  serviceId: string; ruleId: string;
+};
+
+/** A premium owner's active Riyadh chalet with an approved provider's active service enabled, under a reviewed
+ *  provider-scoped rule (7333/2667/0). Turns the services_marketplace flag on; callers turn it off in afterAll. */
+export async function premiumOwnerWithEnabledService(c: pg.Client): Promise<Market> {
+  const { createUser, makeAdmin } = await import("./helpers");
+  const admin = await createUser(c, { role: "owner" });
+  await makeAdmin(c, admin);
+  const provider = await draftProvider(c);
+  const serviceId = await completeProvider(c, provider);
+  await as(c, provider.user, () => c.query("select public.submit_provider()"));
+  await as(c, admin, () => c.query("select public.admin_review_provider($1, 'approve', null)", [provider.providerId]));
+  await as(c, admin, () => c.query("select public.admin_review_service($1, 'approve', null)", [serviceId]));
+  const owner = await createUser(c, { role: "owner" });
+  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'premium') where id = $1", [owner]);
+  const prop = await createProperty(c, owner, { status: "active", address: "حي النرجس", lat: 24.8, lng: 46.6 });
+  await as(c, owner, () => c.query("insert into public.property_services (property_id, service_id) values ($1, $2)", [prop, serviceId]));
+  const ruleId = (await c.query(
+    "insert into public.commission_rules (scope, scope_id, provider_pct, owner_pct, platform_pct) values ('provider', $1, 7333, 2667, 0) returning id",
+    [provider.providerId])).rows[0].id as string;
+  await c.query("update public.feature_flags set enabled = true where key = 'services_marketplace'");
+  return { admin, owner, prop, provider, serviceId, ruleId };
+}

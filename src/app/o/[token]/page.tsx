@@ -19,6 +19,7 @@ import { refreshTarget } from "@/lib/payments/service.server";
 import { paymentsAvailable } from "@/lib/payments/available";
 import { sendGuestMessage } from "./actions";
 import { payOrder } from "./pay";
+import { formatDuration } from "@/lib/duration";
 
 export const metadata: Metadata = { title: "متابعة الطلب", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -82,7 +83,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
             <Countdown until={eta.toISOString()} expiredLabel="قريباً" className="font-bold" />
           </p>
         )}
-        {o.status === "accepted" && o.eta_minutes && <p className="mt-2 text-xs text-muted">زمن الوصول المقدر بعد انطلاقه نحو {o.eta_minutes} دقيقة.</p>}
+        {o.status === "accepted" && o.eta_minutes && <p className="mt-2 text-xs text-muted">زمن الوصول المقدر بعد انطلاقه نحو {formatDuration(o.eta_minutes)}.</p>}
         <CopyReference reference={o.reference} />
       </section>
 

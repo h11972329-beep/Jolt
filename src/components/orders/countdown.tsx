@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { formatRemaining, remainingMs } from "@/lib/orders/time";
+import { formatDuration } from "@/lib/duration";
 
 /** A live mm:ss countdown to `until`; shows `expiredLabel` once it reaches zero. Screen readers get minutes only. */
 export function Countdown({ until, expiredLabel, className }: { until: string; expiredLabel: string; className?: string }) {
@@ -15,7 +16,7 @@ export function Countdown({ until, expiredLabel, className }: { until: string; e
   return (
     <span className={className}>
       <span aria-hidden dir="ltr" className="tabular-nums">{formatRemaining(left)}</span>
-      <span className="sr-only">متبقي {Math.ceil(left / 60e3)} دقيقة</span>
+      <span className="sr-only">متبقي {formatDuration(Math.ceil(left / 60e3))}</span>
     </span>
   );
 }

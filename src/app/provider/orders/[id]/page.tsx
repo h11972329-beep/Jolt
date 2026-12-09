@@ -15,6 +15,7 @@ import { MessageThread } from "@/components/orders/message-thread";
 import { OrderActions } from "@/components/provider/order-actions";
 import { sendProviderMessage } from "../actions";
 import type { OrderStatus } from "@/lib/status";
+import { formatDuration } from "@/lib/duration";
 
 export const metadata: Metadata = { title: "تفاصيل الطلب" };
 
@@ -52,7 +53,7 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
         )}
         <dl className="mt-3 divide-y divide-line/70 text-sm">
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">الموعد</dt><dd className="text-end text-ink">{formatDateAr(o.scheduled_at)} · {clock.format(new Date(o.scheduled_at))}</dd></div>
-          {o.eta_minutes && <div className="flex justify-between gap-4 py-2"><dt className="text-muted">زمن الوصول المقدر</dt><dd className="text-ink">{o.eta_minutes} دقيقة</dd></div>}
+          {o.eta_minutes && <div className="flex justify-between gap-4 py-2"><dt className="text-muted">زمن الوصول المقدر</dt><dd className="text-ink">{formatDuration(o.eta_minutes)}</dd></div>}
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">العميل</dt><dd className="text-ink">{o.guest_name}</dd></div>
         </dl>
         <div className="mt-4"><OrderActions orderId={o.id} status={o.status} completeNote={money.completeNote} /></div>

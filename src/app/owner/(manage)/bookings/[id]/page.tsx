@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { BookingDecision } from "@/components/owner/booking-decision";
+import { bookingPaymentLabel } from "@/lib/owner/booking-payment";
 
 export const metadata: Metadata = { title: "تفاصيل الحجز" };
 
@@ -29,6 +30,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
       : `${formatStayRange(b.checkIn.slice(0, 10), b.checkOut.slice(0, 10))} · ${nightsLabel(b.nights)}`],
     ["الدخول والخروج", `${formatClock(b.checkIn.slice(11))} · ${formatClock(b.checkOut.slice(11))}`],
     ["المبلغ", formatSAR(b.total)],
+    ["الدفع", bookingPaymentLabel(b.paymentStatus)],
     ["عدد الضيوف", b.guestsCount ?? "—"],
     ["ملاحظات الضيف", b.notes ?? "—"],
     ["المصدر", b.source === "owner_manual" ? "حجز يدوي" : "صفحة الحجز"],
@@ -43,7 +45,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
         <h1 className="text-2xl font-bold text-ink">حجز <span dir="ltr">{b.reference}</span></h1>
         {b.status === "pending_approval" ? <Badge tone="amber">بانتظار ردك</Badge> : <StatusBadge kind="booking" status={b.status} />}
       </header>
-      <BookingDecision bookingId={b.id} status={b.status} />
+      <BookingDecision bookingId={b.id} status={b.status} paymentStatus={b.paymentStatus} />
       <section aria-labelledby="guest-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
         <h2 id="guest-h" className="font-bold text-ink">الضيف</h2>
         <p className="mt-2 text-lg font-semibold text-ink">{b.guestName ?? "—"}</p>

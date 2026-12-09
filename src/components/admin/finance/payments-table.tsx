@@ -38,7 +38,7 @@ export function PaymentsTable({ rows }: { rows: AdminPayment[] }) {
                   <td className="py-2"><span dir="ltr" className="font-mono text-xs">{r.reference}</span>{r.gateway === "manual" && <span className="ms-1 text-xs text-muted">(يدوي)</span>}</td>
                   <td>{PURPOSE[r.purpose] ?? r.purpose}</td>
                   <td>{formatSAR(r.amount)}</td>
-                  <td>{formatSAR(r.fee)}</td>
+                  <td>{r.isTest && r.fee === 0 ? <span className="text-xs text-muted">لا رسوم في الاختبار</span> : formatSAR(r.fee)}</td>
                   <td className="space-x-1 space-x-reverse">
                     <Badge tone={STATUS[r.status]?.tone ?? "gray"}>{STATUS[r.status]?.label ?? r.status}</Badge>
                     {r.note && <Badge tone="red">لا يطابق البوابة</Badge>}

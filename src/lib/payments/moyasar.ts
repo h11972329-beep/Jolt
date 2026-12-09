@@ -4,7 +4,8 @@ const BASE = "https://api.moyasar.com/v1";
 const PAID = new Set(["paid", "captured", "refunded"]);
 const DEAD_INVOICE = new Set(["failed", "expired", "canceled", "voided"]);
 
-type MoyasarPayment = { id: string; status: string; amount?: number; fee?: number; refunded?: number; currency?: string };
+type MoyasarPayment = { id: string; status: string; amount?: number; fee?: number; refunded?: number; currency?: string;
+  source?: { refund_reference?: string | null } | null };
 type MoyasarInvoice = {
   id: string; status: string; amount: number; currency: string; url?: string;
   metadata?: Record<string, unknown> | null; payments?: MoyasarPayment[] | null;
@@ -65,6 +66,7 @@ export class MoyasarGateway implements PaymentGateway {
 
   async refund(cardPaymentId: string, amount: number): Promise<GatewayRefund> {
     const p = await this.call<MoyasarPayment>("POST", `/payments/${encodeURIComponent(cardPaymentId)}/refund`, { amount });
-    return { refundId: null, refundedTotal: p?.refunded ?? amount, raw: p };
+    // Moyasar answers with the card payment; the acquirer's reference for the refund is its source.refund_reference.
+    return { refundId: p?.source?.refund_reference || null, refundedTotal: p?.refunded ?? amount, raw: p };
   }
 }

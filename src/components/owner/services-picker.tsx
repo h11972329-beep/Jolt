@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/toaster";
 import { formatSAR } from "@/lib/money";
+import { formatDuration } from "@/lib/duration";
 
 export type CatalogRow = {
   serviceId: string; categoryId: number; name: string; price: number; deliveryFee: number; travelMinutes: number;
@@ -64,7 +65,7 @@ export function ServicesPicker({ propertyId, premium, marketplaceOn, categories,
                       <Switch checked={on.get(r.serviceId) ?? false} label={`عرض ${r.name}`} disabled={busy || (!premium && !on.get(r.serviceId))} onChange={(next) => flip(r, next)} />
                     </div>
                     <p className="text-sm text-ink">{formatSAR(r.price)}<span className="text-muted"> · التوصيل {r.deliveryFee ? formatSAR(r.deliveryFee) : "مجاني"}</span></p>
-                    <p className="text-xs text-muted">يصل خلال {r.travelMinutes} دقيقة</p>
+                    <p className="text-xs text-muted">يصل خلال {formatDuration(r.travelMinutes)}</p>
                     {errors[r.serviceId] && <p role="alert" className="text-sm text-danger">{errors[r.serviceId]}</p>}
                   </div>
                 </li>

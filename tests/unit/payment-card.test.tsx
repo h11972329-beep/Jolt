@@ -9,7 +9,7 @@ test("PaymentCard shows the amount, the hold countdown and «ادفع الآن»
   render(<PaymentCard amount={35000} payment={null} holdUntil={later} pay={pay} />);
   expect(screen.getByText("350 ر.س")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "ادفع الآن" })).toBeInTheDocument();
-  expect(screen.getByText(/متبقي 10 دقيقة/)).toBeInTheDocument();
+  expect(screen.getByText(/متبقي 10 دقائق/)).toBeInTheDocument();
 });
 
 test("an expired hold offers no payment", () => {

@@ -1,8 +1,8 @@
 import { ConciergeBell, Clock, Truck } from "lucide-react";
+import { formatDuration } from "@/lib/duration";
 import { formatSAR } from "@/lib/money";
 import type { GuestService } from "@/lib/orders/data.server";
 
-const duration = (m: number) => (m % 60 === 0 ? `${m / 60} ساعة` : `${m} دقيقة`);
 
 /** One orderable service: photo, name, price, delivery fee and rental time. No provider identity. */
 export function ServiceCard({ service, children }: { service: GuestService; children?: React.ReactNode }) {
@@ -19,7 +19,7 @@ export function ServiceCard({ service, children }: { service: GuestService; chil
           <p className="mt-1.5 text-base font-bold text-ink">{formatSAR(service.price)}</p>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             <span className="inline-flex items-center gap-1"><Truck className="size-3.5" aria-hidden /> التوصيل {formatSAR(service.delivery_fee)}</span>
-            {service.rental_duration_minutes && <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> {duration(service.rental_duration_minutes)}</span>}
+            {service.rental_duration_minutes && <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> {formatDuration(service.rental_duration_minutes)}</span>}
           </p>
         </div>
       </div>

@@ -45,14 +45,14 @@ export async function listOwnerBookings(propertyId: string, filter: BookingFilte
 
 export type OwnerBookingDetail = OwnerBookingRow & {
   propertyId: string; guestsCount: number | null; notes: string | null; ownerNote: string | null; createdAt: string; updatedAt: string;
-  holdExpiresAt: string | null; rules: RefundRule[];
+  holdExpiresAt: string | null; rules: RefundRule[]; paymentStatus: string;
 };
 
 export async function loadOwnerBooking(id: string): Promise<OwnerBookingDetail | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const sb = await createServerSupabase();
   const { data } = await sb.from("bookings")
-    .select(`id, property_id, reference, status, stay, nights, total, source, owner_note, created_at, updated_at, hold_expires_at,
+    .select(`id, property_id, reference, status, stay, nights, total, source, owner_note, created_at, updated_at, hold_expires_at, payment_status,
       cancellation_policy_snapshot, guest:booking_guests(name, phone, guests_count, notes), period:property_periods(name)`)
     .eq("id", id).maybeSingle();
   if (!data) return null;
@@ -60,7 +60,7 @@ export async function loadOwnerBooking(id: string): Promise<OwnerBookingDetail |
   return {
     ...toRow(data as unknown as Raw), propertyId: data.property_id, guestsCount: g?.guests_count ?? null, notes: g?.notes ?? null,
     ownerNote: data.owner_note, createdAt: data.created_at, updatedAt: data.updated_at, holdExpiresAt: data.hold_expires_at,
-    rules: (data.cancellation_policy_snapshot ?? []) as RefundRule[],
+    rules: (data.cancellation_policy_snapshot ?? []) as RefundRule[], paymentStatus: data.payment_status ?? "unpaid",
   };
 }
 

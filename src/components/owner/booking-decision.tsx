@@ -11,14 +11,23 @@ import { decideBooking } from "@/app/owner/(manage)/bookings/actions";
 import type { BookingStatus } from "@/lib/status";
 
 type Decision = "confirm" | "reject" | "cancel";
-const COPY: Record<Decision, { title: string; body: string; button: string; done: string; note: boolean }> = {
+type Copy = { title: string; body: string; button: string; done: string; note: boolean };
+const COPY: Record<Decision, Copy> = {
   confirm: { title: "قبول الحجز؟", body: "يصبح الحجز مؤكداً ويُبلَّغ الضيف. اتفق معه على طريقة الدفع.", button: "قبول الحجز", done: "تم قبول الحجز", note: false },
   reject: { title: "رفض الطلب؟", body: "تتحرر التواريخ ويُبلَّغ الضيف بالرفض.", button: "رفض الطلب", done: "تم رفض الطلب", note: true },
   cancel: { title: "إلغاء الحجز المؤكد؟", body: "تتحرر التواريخ ويُبلَّغ الضيف بالإلغاء. أي استرداد يتم بالاتفاق معه.", button: "إلغاء الحجز", done: "تم إلغاء الحجز", note: true },
 };
+// A booking paid through Jolt: nothing to agree on, and rejecting or cancelling refunds the guest in full (0024).
+const PAID_BODY: Record<Decision, string> = {
+  confirm: "دفع الضيف المبلغ عبر المنصة. يصبح الحجز مؤكداً ويُبلَّغ الضيف.",
+  reject: "تتحرر التواريخ ويُبلَّغ الضيف بالرفض، ويُعاد للضيف المبلغ المدفوع كاملاً.",
+  cancel: "تتحرر التواريخ ويُبلَّغ الضيف بالإلغاء، ويُعاد للضيف المبلغ المدفوع كاملاً.",
+};
 
 /** Accept / reject an open request, or cancel a confirmed booking; each asks first. */
-export function BookingDecision({ bookingId, status }: { bookingId: string; status: BookingStatus }) {
+export function BookingDecision({ bookingId, status, paymentStatus }: { bookingId: string; status: BookingStatus; paymentStatus: string }) {
+  const paid = paymentStatus !== "unpaid";
+  const body = (d: Decision) => (paid ? PAID_BODY[d] : COPY[d].body);
   const router = useRouter();
   const [open, setOpen] = useState<Decision | null>(null);
   const [note, setNote] = useState("");
@@ -45,7 +54,7 @@ export function BookingDecision({ bookingId, status }: { bookingId: string; stat
           {open && (
             <div className="space-y-4">
               <DialogTitle>{COPY[open].title}</DialogTitle>
-              <DialogDescription>{COPY[open].body}</DialogDescription>
+              <DialogDescription>{body(open)}</DialogDescription>
               {COPY[open].note && (
                 <div>
                   <Label htmlFor="decision-note">ملاحظة للضيف (اختياري)</Label>

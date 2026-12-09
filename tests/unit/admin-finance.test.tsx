@@ -67,3 +67,13 @@ test("test payments carry an «تجريبي» badge and are excluded from the to
   expect(screen.getByTestId("total-collected")).toHaveTextContent("1,000 ر.س");
   expect(screen.getByTestId("total-fees")).toHaveTextContent("20 ر.س");
 });
+
+test("a sandbox payment without a fee says so instead of a bare 0 ر.س; a real one keeps its fee", () => {
+  const rows: AdminPayment[] = [
+    { id: "1", reference: "PAY-T", purpose: "booking", gateway: "moyasar", status: "paid", amount: 170_000, fee: 0, isTest: true, at },
+    { id: "2", reference: "PAY-R", purpose: "booking", gateway: "moyasar", status: "paid", amount: 100_000, fee: 2_000, isTest: false, at },
+  ];
+  render(<PaymentsTable rows={rows} />);
+  expect(within(screen.getByText("PAY-T").closest("tr")!).getByText("لا رسوم في الاختبار")).toBeInTheDocument();
+  expect(within(screen.getByText("PAY-R").closest("tr")!).getByText("20 ر.س")).toBeInTheDocument();
+});

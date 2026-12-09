@@ -69,6 +69,14 @@ test("refund posts the amount to the card payment", async () => {
   expect(out).toMatchObject({ refundedTotal: 17500 });
 });
 
+test("refund keeps Moyasar's refund reference as the gateway refund id", async () => {
+  const f = fakeFetch(200, { id: "pay_ok", status: "refunded", amount: 35000, refunded: 17500,
+                             source: { type: "creditcard", refund_reference: "992634371919" } });
+  expect(await new MoyasarGateway("sk_test_x", f.fn).refund("pay_ok", 17500)).toMatchObject({ refundId: "992634371919" });
+  const bare = fakeFetch(200, { id: "pay_ok", status: "refunded", amount: 35000, refunded: 17500 });
+  expect(await new MoyasarGateway("sk_test_x", bare.fn).refund("pay_ok", 17500)).toMatchObject({ refundId: null });
+});
+
 test("non-2xx answers throw GatewayError with Moyasar's message", async () => {
   const f = fakeFetch(400, { type: "invalid_request_error", message: "Amount must be positive" });
   const err = await new MoyasarGateway("sk_test_x", f.fn).getPayment("inv_1").catch((e) => e);

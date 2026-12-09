@@ -1,4 +1,5 @@
 "use client";
+import { clearOfflinePages } from "@/lib/pwa/clear-offline";
 
 /** Clears this browser's unsaved onboarding drafts and the offline page copies (they may hold another person's data) before signing out. */
 export function LogoutForm({ action, children }: { action: () => Promise<void>; children: React.ReactNode }) {
@@ -7,7 +8,7 @@ export function LogoutForm({ action, children }: { action: () => Promise<void>; 
       try {
         Object.keys(localStorage).filter((k) => k.startsWith("jolt:onb:")).forEach((k) => localStorage.removeItem(k));
       } catch {}
-      navigator.serviceWorker?.controller?.postMessage({ type: "clear-cache" });
+      clearOfflinePages();
     }}>
       {children}
     </form>

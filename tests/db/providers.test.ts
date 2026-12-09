@@ -175,3 +175,15 @@ test("service-images objects are writable only by the service's provider", async
   await as(c, a.user, () => c.query("insert into storage.objects (bucket_id, name) values ('service-images', $1)", [`${sa}/x.webp`]));
   await expectDenied(as(c, b.user, () => c.query("insert into storage.objects (bucket_id, name) values ('service-images', $1)", [`${sa}/y.webp`])));
 });
+
+test("photo changes on a published service send it back to review, and paths stay in the service's folder", async () => {
+  const a = await approvedWithActiveService();
+  await as(c, a.user, () => c.query("insert into public.service_images (service_id, path) values ($1, $2)", [a.serviceId, `${a.serviceId}/new.webp`]));
+  expect(await status("services", a.serviceId)).toBe("pending_review");
+  await review(admin, "admin_review_service", a.serviceId, "approve");
+  const img = (await c.query("select id from public.service_images where service_id = $1 limit 1", [a.serviceId])).rows[0].id;
+  await as(c, a.user, () => c.query("delete from public.service_images where id = $1", [img]));
+  expect(await status("services", a.serviceId)).toBe("pending_review");
+  await expectError(as(c, a.user, () => c.query("insert into public.service_images (service_id, path) values ($1, $2)",
+    [a.serviceId, "../property-images/x/y.webp"])), "service_images_path");
+});

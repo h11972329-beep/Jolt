@@ -33,7 +33,7 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
           <ResubmitButton id={s.id} />
         </div>
       )}
-      {s.status === "active" && <p className="text-sm text-muted">تعديل الاسم أو القسم أو الوصف يعيد الخدمة للمراجعة.</p>}
+      {s.status === "active" && <p className="text-sm text-muted">تعديل الاسم أو القسم أو الوصف أو الصور يعيد الخدمة للمراجعة.</p>}
       <section aria-labelledby="photos-h" className={section}>
         <h2 id="photos-h" className="mb-4 text-lg font-bold text-ink">الصور</h2>
         <ServicePhotos serviceId={s.id} images={s.images.map((i) => ({ id: i.id, url: i.url }))} />

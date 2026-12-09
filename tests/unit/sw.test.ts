@@ -12,6 +12,8 @@ function loadWorker(stored: Record<string, string> = {}, fetchImpl = vi.fn().moc
   const cache = {
     match: vi.fn(async (req: Request | string) => store.get(typeof req === "string" ? req : new URL(req.url).pathname)?.clone()),
     put: vi.fn(async () => {}), addAll: vi.fn(async () => {}),
+    keys: vi.fn(async () => [...store.keys()].map((k) => ({ url: `${ORIGIN}${k}` }))),
+    delete: vi.fn(async (req: { url: string }) => store.delete(new URL(req.url).pathname)),
   };
   const caches = {
     open: vi.fn(async () => cache), keys: vi.fn(async () => ["jolt-v1", "old"]), delete: vi.fn(async () => true),
@@ -22,7 +24,7 @@ function loadWorker(stored: Record<string, string> = {}, fetchImpl = vi.fn().moc
     skipWaiting: vi.fn(), clients: { claim: vi.fn() },
   };
   runInNewContext(SOURCE, { self, caches, fetch: fetchImpl, Response, Request, URL, Promise, console });
-  return { listeners, caches, cache };
+  return { listeners, caches, cache, store };
 }
 
 function navigate(path: string, method = "GET", mode = "navigate") {
@@ -67,11 +69,24 @@ test("POSTs, admin pages and other paths pass through", () => {
   }
 });
 
-test("clear-cache deletes every cache", async () => {
-  const { listeners, caches } = loadWorker();
+test("clear-cache drops cached pages and old caches but keeps the offline page", async () => {
+  const { listeners, caches, store } = loadWorker({ "/offline": "offline page", "/owner/bookings": "A's bookings", "/icons/icon-192.png": "png" });
   const waitUntil = vi.fn();
   listeners.message({ data: { type: "clear-cache" }, waitUntil });
   await waitUntil.mock.calls[0][0];
-  expect(caches.delete).toHaveBeenCalledWith("jolt-v1");
   expect(caches.delete).toHaveBeenCalledWith("old");
+  expect(caches.delete).not.toHaveBeenCalledWith("jolt-v1");
+  expect([...store.keys()].sort()).toEqual(["/icons/icon-192.png", "/offline"]);
+});
+
+test("a dashboard page that redirects to /login (session ended) wipes the cached pages", async () => {
+  const redirected = Object.assign(new Response("login"), {});
+  Object.defineProperty(redirected, "redirected", { value: true });
+  Object.defineProperty(redirected, "url", { value: `${ORIGIN}/login?next=%2Fowner` });
+  const { listeners, store, cache } = loadWorker({ "/offline": "offline page", "/owner/bookings": "A's bookings" }, vi.fn().mockResolvedValue(redirected));
+  const { event, respondWith } = navigate("/owner");
+  listeners.fetch(event);
+  await respondWith.mock.calls[0][0];
+  await vi.waitFor(() => expect([...store.keys()]).toEqual(["/offline"]));
+  expect(cache.put).not.toHaveBeenCalled();
 });

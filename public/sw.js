@@ -17,12 +17,27 @@ function inArea(url) {
   return url.origin === self.location.origin && AREAS.some((a) => url.pathname === a || url.pathname.startsWith(a + "/"));
 }
 
+/** Drops every stored dashboard page (and older caches), keeping the offline page and icons. */
+async function clearPages() {
+  const names = await caches.keys();
+  await Promise.all(names.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+  const cache = await caches.open(CACHE);
+  const keep = new Set(PRECACHE);
+  const entries = await cache.keys();
+  await Promise.all(entries.filter((r) => !keep.has(new URL(r.url).pathname)).map((r) => cache.delete(r)));
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request);
-    // Only real pages: a redirect (to /login) or an error page is never kept.
-    if (response.ok && !response.redirected) cache.put(request, response.clone()).catch(() => {});
+    if (response.redirected && new URL(response.url).pathname === "/login") {
+      // The session ended (expired, suspended, signed out elsewhere): the next person must not see these pages offline.
+      clearPages().catch(() => {});
+    } else if (response.ok && !response.redirected) {
+      // Only real pages are kept; error pages never are.
+      cache.put(request, response.clone()).catch(() => {});
+    }
     return response;
   } catch {
     return (await cache.match(request)) || (await cache.match("/offline")) || new Response("offline", { status: 503 });
@@ -36,9 +51,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(networkFirst(request));
 });
 
-/** Sent on sign-out: another person may use this device next. */
+/** Sent on sign-out and sign-in: another person may use this device. */
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "clear-cache") {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
-  }
+  if (event.data && event.data.type === "clear-cache") event.waitUntil(clearPages());
 });

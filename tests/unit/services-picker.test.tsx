@@ -18,7 +18,7 @@ test("groups rows under their categories, in category order", () => {
 test("on the basic plan the switches are disabled under the premium card", () => {
   render(<ServicesPicker propertyId="p" premium={false} marketplaceOn categories={categories} rows={rows} toggle={vi.fn()} />);
   expect(screen.getByText("ربط الخدمات متاح في خطة بريميوم — تزيد دخلك بعمولة على كل طلب")).toBeInTheDocument();
-  for (const s of screen.getAllByRole("switch")) expect(s).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "عرض قهوة عربية" })).toBeDisabled();
 });
 
 test("a failed toggle reverts the switch and shows the message", async () => {
@@ -35,4 +35,16 @@ test("empty city and marketplace-off notes", () => {
   render(<ServicesPicker propertyId="p" premium marketplaceOn={false} categories={categories} rows={[]} toggle={vi.fn()} />);
   expect(screen.getByText("لا توجد خدمات معتمدة في مدينتك بعد")).toBeInTheDocument();
   expect(screen.getByText("تظهر الخدمات لضيوفك عند تفعيل سوق الخدمات")).toBeInTheDocument();
+});
+
+test("on the basic plan an owner can still switch off a service they had on", async () => {
+  const toggle = vi.fn().mockResolvedValue({ ok: true });
+  render(<ServicesPicker propertyId="p" premium={false} marketplaceOn categories={categories} rows={rows} toggle={toggle} />);
+  const on = screen.getByRole("switch", { name: "عرض نطيطة" });
+  expect(on).toBeEnabled();
+  expect(screen.getByRole("switch", { name: "عرض قهوة عربية" })).toBeDisabled();
+  await act(async () => { fireEvent.click(on); });
+  expect(toggle).toHaveBeenCalledWith("p", "b", false);
+  expect(on).toHaveAttribute("aria-checked", "false");
+  expect(on).toBeDisabled();
 });

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/auth/password-input";
 import { logIn, type AuthState } from "@/app/(auth)/actions";
 import { safeNext } from "@/lib/auth/redirect";
+import { clearOfflinePages } from "@/lib/pwa/clear-offline";
 
 const NOTICES: Record<string, string> = {
   suspended: "تم إيقاف حسابك، تواصل مع Jolt",
@@ -23,7 +24,7 @@ export function LoginForm() {
   const v = state.values ?? {};
 
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form action={action} noValidate className="space-y-4" onSubmit={clearOfflinePages}>
       {notice && !e.form && (
         <p role="alert" className="rounded-control bg-danger/10 px-4 py-3 text-sm text-danger">{notice}</p>
       )}

@@ -41,7 +41,10 @@ export function ServicesPicker({ propertyId, premium, marketplaceOn, categories,
       {!premium && (
         <div className="flex items-start gap-3 rounded-card border border-gold/40 bg-amber-50 p-4 text-sm text-ink">
           <Crown className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
-          <p className="font-semibold">ربط الخدمات متاح في خطة بريميوم — تزيد دخلك بعمولة على كل طلب</p>
+          <div>
+            <p className="font-semibold">ربط الخدمات متاح في خطة بريميوم — تزيد دخلك بعمولة على كل طلب</p>
+            {rows.some((r) => on.get(r.serviceId)) && <p className="mt-1 text-xs text-muted">يمكنك إيقاف الخدمات المفعّلة سابقاً.</p>}
+          </div>
         </div>
       )}
       {!rows.length ? <EmptyState icon={Sparkles} title="لا توجد خدمات معتمدة في مدينتك بعد" description="سنضيف الخدمات هنا فور اعتماد مقدمي خدمات يغطون مدينتك." /> : (
@@ -58,7 +61,7 @@ export function ServicesPicker({ propertyId, premium, marketplaceOn, categories,
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-ink">{r.name}</p>
-                      <Switch checked={on.get(r.serviceId) ?? false} label={`عرض ${r.name}`} disabled={!premium || busy} onChange={(next) => flip(r, next)} />
+                      <Switch checked={on.get(r.serviceId) ?? false} label={`عرض ${r.name}`} disabled={busy || (!premium && !on.get(r.serviceId))} onChange={(next) => flip(r, next)} />
                     </div>
                     <p className="text-sm text-ink">{formatSAR(r.price)}<span className="text-muted"> · التوصيل {r.deliveryFee ? formatSAR(r.deliveryFee) : "مجاني"}</span></p>
                     <p className="text-xs text-muted">يصل خلال {r.travelMinutes} دقيقة</p>

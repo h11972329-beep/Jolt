@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { bookingErrorMessage } from "@/lib/booking/errors";
+import { runPendingRefunds } from "@/lib/payments/service.server";
 import { parseGuest, parseSelection } from "@/lib/booking/schemas";
 
 export type DecisionResult = { ok: true } | { ok: false; message: string };
@@ -13,6 +14,8 @@ export async function decideBooking(bookingId: string, decision: "confirm" | "re
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("owner_decide_booking", { p_booking: bookingId, p_decision: decision, p_note: note.trim() || null });
   if (error) return { ok: false, message: bookingErrorMessage(error.message) };
+  // A rejection or cancellation of a paid booking queues a refund: send it now (errors wait for the next run).
+  if (decision !== "confirm") await runPendingRefunds().catch(() => undefined);
   revalidatePath("/owner", "layout");
   return { ok: true };
 }

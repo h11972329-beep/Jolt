@@ -15,8 +15,8 @@ export type AdminFinance = {
 export async function loadAdminFinance(): Promise<AdminFinance> {
   const sb = await createServerSupabase();
   const [payments, refunds, payouts, banks, disputes, receivables] = await Promise.all([
-    sb.from("payments").select("id, reference, purpose, gateway, status, amount, fee_amount, is_test, created_at")
-      .neq("status", "initiated").order("created_at", { ascending: false }).limit(100),
+    sb.from("payments").select("id, reference, purpose, gateway, status, amount, fee_amount, is_test, gateway_note, created_at")
+      .or("status.neq.initiated,gateway_note.not.is.null").order("created_at", { ascending: false }).limit(100),
     sb.from("refunds").select("id, payment_id, amount, reason, status, created_at, payment:payments(reference, gateway, is_test)")
       .in("status", ["pending", "failed"]).order("created_at").limit(100),
     sb.from("payouts").select("id, beneficiary_type, beneficiary_id, amount, status, bank_reference, bank_account_snapshot, is_test, created_at")
@@ -56,7 +56,7 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
   const one = (r: unknown): Ref => (Array.isArray(r) ? r[0] : r) as Ref;
   return {
     payments: pays.map((p) => ({ id: p.id, reference: p.reference, purpose: p.purpose, gateway: p.gateway, status: p.status,
-      amount: Number(p.amount), fee: Number(p.fee_amount), isTest: p.is_test, at: p.created_at })),
+      amount: Number(p.amount), fee: Number(p.fee_amount), isTest: p.is_test, at: p.created_at, note: p.gateway_note })),
     refunds: (refunds.data ?? []).map((r) => {
       const py = one(r.payment);
       return { id: r.id, paymentId: r.payment_id, reference: py?.reference ?? "—", amount: Number(r.amount), reason: r.reason,

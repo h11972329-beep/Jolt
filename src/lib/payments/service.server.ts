@@ -10,7 +10,7 @@ import { MoyasarGateway } from "./moyasar";
 // what the gateway returned for the attached invoice id (R2): redirects and callbacks merely trigger syncPayment.
 
 export type Purpose = "booking" | "service_order";
-export type SyncResult = "paid" | "failed" | "late_refund" | "noop" | "pending";
+export type SyncResult = "paid" | "failed" | "late_refund" | "mismatch" | "noop" | "pending";
 
 export type PaymentRow = {
   id: string;
@@ -34,7 +34,7 @@ export type PendingRefund = {
 
 /** The database calls this module needs (service_role). */
 export interface PaymentsDb {
-  openPayment(purpose: Purpose, token: string): Promise<{ payment_id: string; amount: number; description: string; reference: string }>;
+  openPayment(purpose: Purpose, token: string): Promise<{ payment_id: string; amount: number; description: string; reference: string; expires_at: string }>;
   attachGatewayPayment(paymentId: string, gatewayId: string, isTest: boolean): Promise<void>;
   confirmPayment(paymentId: string, gatewayId: string, status: string, amount: number, currency: string, fee: number,
                  raw: unknown): Promise<string>;
@@ -47,7 +47,6 @@ export interface PaymentsDb {
 
 export type PaymentDeps = { db: PaymentsDb; gateway: PaymentGateway; testMode: boolean; baseUrl: string };
 
-const HOLD_MINUTES = 15;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fail(error: { message: string } | null): void {
@@ -67,7 +66,7 @@ export function supabasePaymentsDb(sb: ReturnType<typeof createAdminSupabase>): 
     async openPayment(purpose, token) {
       const { data, error } = await sb.rpc("open_payment", { p_purpose: purpose, p_token: token });
       fail(error);
-      const row = (data as { payment_id: string; amount: number; description: string; reference: string }[] | null)?.[0];
+      const row = (data as { payment_id: string; amount: number; description: string; reference: string; expires_at: string }[] | null)?.[0];
       if (!row) throw new Error("NOT_PAYABLE");
       return { ...row, amount: Number(row.amount) };
     },
@@ -149,7 +148,7 @@ export async function startPayment(purpose: Purpose, token: string, deps?: Payme
     const invoice = await d.gateway.createPayment({
       amount: opened.amount, currency: "SAR", description: opened.description, metadata: { payment_id: opened.payment_id },
       callbackUrl: `${d.baseUrl}/api/payments/moyasar`, successUrl: back, backUrl: back,
-      expiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
+      expiresAt: new Date(opened.expires_at), // the invoice dies with the hold, never after it
     });
     await d.db.attachGatewayPayment(opened.payment_id, invoice.id, d.testMode);
     return { redirectUrl: invoice.redirectUrl };

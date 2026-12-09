@@ -3,6 +3,8 @@ import { formatSAR } from "@/lib/money";
 
 export type AdminPayment = {
   id: string; reference: string; purpose: string; gateway: string; status: string; amount: number; fee: number; isTest: boolean; at: string;
+  /** The gateway answered something that does not match (kept on the payment, nothing advanced). */
+  note?: string | null;
 };
 
 const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
@@ -39,6 +41,7 @@ export function PaymentsTable({ rows }: { rows: AdminPayment[] }) {
                   <td>{formatSAR(r.fee)}</td>
                   <td className="space-x-1 space-x-reverse">
                     <Badge tone={STATUS[r.status]?.tone ?? "gray"}>{STATUS[r.status]?.label ?? r.status}</Badge>
+                    {r.note && <Badge tone="red">لا يطابق البوابة</Badge>}
                     {r.isTest && <Badge tone="gray">تجريبي</Badge>}
                   </td>
                   <td className="text-xs text-muted">{time.format(new Date(r.at))}</td>

@@ -30,7 +30,7 @@ function fakeDb(over: Partial<PaymentsDb> = {}) {
   const calls: Record<string, unknown[][]> = {};
   const rec = (k: string, ...a: unknown[]) => { (calls[k] ??= []).push(a); };
   const db: PaymentsDb = {
-    async openPayment(purpose, token) { rec("open", purpose, token); return { payment_id: "p-1", amount: 35000, description: "طلب", reference: "SRV-1" }; },
+    async openPayment(purpose, token) { rec("open", purpose, token); return { payment_id: "p-1", amount: 35000, description: "طلب", reference: "SRV-1", expires_at: new Date(Date.now() + 9e5).toISOString() }; },
     async attachGatewayPayment(...a) { rec("attach", ...a); },
     async confirmPayment(...a) { rec("confirm", ...a); return "paid"; },
     async paymentById(id) { rec("byId", id); return { id, gateway: "moyasar", gateway_payment_id: "inv_1", status: "initiated", booking_token: "b".repeat(48), order_token: null }; },

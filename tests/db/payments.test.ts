@@ -143,8 +143,8 @@ test("confirm_payment refuses mismatches", async () => {
   const p = await open("booking", b.token);
   const gid = gatewayId();
   await attach(p.payment_id, gid);
-  await expectError(confirm(p.payment_id, gid, "paid", b.amount - 1), "AMOUNT_MISMATCH");
-  await expectError(confirm(p.payment_id, gid, "paid", b.amount, "USD"), "AMOUNT_MISMATCH");
+  expect(await confirm(p.payment_id, gid, "paid", b.amount - 1)).toBe("mismatch");
+  expect(await confirm(p.payment_id, gid, "paid", b.amount, "USD")).toBe("mismatch");
   await expectError(confirm(p.payment_id, "inv_other", "paid", b.amount), "GATEWAY_MISMATCH");
   expect((await payment(p.payment_id)).status).toBe("initiated");
   expect(await ledger(p.payment_id)).toEqual([]);
@@ -238,7 +238,7 @@ test("payment_for_target shows a guest only their own payment summary", async ()
   expect(await get(b.token)).toBeNull();
   const p = await pay("booking", b.token, b.amount, 100);
   const pr = await payment(p.payment);
-  expect(await get(b.token)).toEqual({ status: "paid", reference: pr.reference, amount: b.amount, refund_status: null, refunded: 0 });
+  expect(await get(b.token)).toEqual({ status: "paid", reference: pr.reference, amount: b.amount, late: false, refund_status: null, refunded: 0 });
   expect(await get("f".repeat(48))).toBeNull();
   expect(await get("not-a-token")).toBeNull();
 

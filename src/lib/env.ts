@@ -15,6 +15,7 @@ const schema = z
     JOLT_BENEFICIARY_NAME: z.string().min(1).optional(),
     MOYASAR_SECRET_KEY: z.string().min(1).optional(),
     MOYASAR_PUBLISHABLE_KEY: z.string().min(1).optional(),
+    CRON_SECRET: z.string().min(16).optional(),
     SMS_PROVIDER: z.enum(["unifonic", "msegat", "taqnyat"]).optional(),
     SMS_API_KEY: z.string().min(1).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),

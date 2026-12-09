@@ -14,7 +14,8 @@ export type CreatePaymentInput = {
 /** The gateway's own view of one of our payments (for Moyasar: the invoice and its paid card payment). */
 export type GatewayPayment = {
   id: string;
-  status: "paid" | "failed" | "pending";
+  /** paid_dead_invoice: a card charge inside an invoice the gateway calls dead — recorded and refunded, never used. */
+  status: "paid" | "paid_dead_invoice" | "failed" | "pending";
   amount: number;
   currency: string;
   fee: number;

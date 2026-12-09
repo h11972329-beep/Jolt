@@ -52,7 +52,7 @@ export class MoyasarGateway implements PaymentGateway {
     const paid = (inv.payments ?? []).find((p) => PAID.has(p.status)) ?? null;
     return {
       id: inv.id,
-      status: paid ? "paid" : DEAD_INVOICE.has(inv.status) ? "failed" : "pending",
+      status: paid ? (DEAD_INVOICE.has(inv.status) ? "paid_dead_invoice" : "paid") : DEAD_INVOICE.has(inv.status) ? "failed" : "pending",
       amount: paid?.amount ?? inv.amount,
       currency: paid?.currency ?? inv.currency,
       fee: paid?.fee ?? 0,

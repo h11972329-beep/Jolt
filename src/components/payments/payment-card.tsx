@@ -49,7 +49,11 @@ export function PaymentCard({ amount, payment, holdUntil, pay }: Props) {
         </form>
       )}
       {waiting && !open && (
-        <p className="mt-3 rounded-control bg-canvas px-3 py-2 text-sm text-ink">انتهت مهلة الدفع، ولم يُخصم منك شيء.</p>
+        <p className="mt-3 rounded-control bg-canvas px-3 py-2 text-sm text-ink">
+          {payment?.status === "initiated"
+            ? "انتهت مهلة الدفع. إن كان قد خُصم منك مبلغ فسيُعاد تلقائياً إلى وسيلة الدفع نفسها."
+            : "انتهت مهلة الدفع، ولم يُخصم منك شيء."}
+        </p>
       )}
       {line && (
         <div className={cn("mt-3 rounded-control px-3 py-2 text-sm", TONE[line.tone])}>

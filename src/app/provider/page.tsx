@@ -17,7 +17,7 @@ export default async function ProviderHome({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
       {sent && stage === "in_review" && <p role="status" className="rounded-control bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">أرسلنا بياناتك للمراجعة، سنبلغك فور اعتماد حسابك.</p>}
-      <StageNotice stage={stage} note={me?.reviewNote ?? null} />
+      {stage !== "in_review" && <StageNotice stage={stage} note={me?.reviewNote ?? null} />}
       {stage === "draft" && (
         <section aria-labelledby="setup-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
           <h2 id="setup-h" className="text-lg font-bold text-ink">أكمل إعداد حسابك</h2>

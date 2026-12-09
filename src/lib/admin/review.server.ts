@@ -24,12 +24,15 @@ export async function loadReviewQueues(): Promise<{ providers: ProviderQueueRow[
   const sb = await createServerSupabase();
   const [p, s] = await Promise.all([
     sb.from("service_providers")
-      .select("id, business_name, cr_number, contact_phone, submitted_at, description, city:cities(name_ar), provider_coverage(cities(name_ar)), services(count)")
+      .select("id, business_name, cr_number, contact_phone, submitted_at, description, city:cities!service_providers_base_city_id_fkey(name_ar), provider_coverage(cities(name_ar)), services(count)")
       .eq("status", "pending").not("submitted_at", "is", null).order("submitted_at").limit(100),
     sb.from("services")
       .select("id, name, price, description, category:service_categories(name_ar), provider:service_providers!inner(business_name, status), service_images(path, sort_order)")
       .eq("status", "pending_review").eq("provider.status", "approved").order("updated_at").limit(100),
   ]);
+  // An admin must never read a failed query as "nothing to review".
+  if (p.error) throw new Error(`review queue (providers): ${p.error.code ?? ""} ${p.error.message}`);
+  if (s.error) throw new Error(`review queue (services): ${s.error.code ?? ""} ${s.error.message}`);
   const base = storagePublicBase();
   return {
     providers: ((p.data ?? []) as unknown as RawProvider[]).map((r) => ({

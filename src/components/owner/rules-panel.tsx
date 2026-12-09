@@ -83,12 +83,12 @@ function SeasonForm({ propertyId, today }: { propertyId: string; today: string }
   return (
     <form action={action} noValidate className="mt-4 space-y-3 border-t border-line/70 pt-4">
       <div className="grid grid-cols-2 gap-2">
-        <TextField label="من" name="from" type="date" min={today} defaultValue={pick(v, "from", "")} error={e.from} />
-        <TextField label="إلى" name="to" type="date" min={today} defaultValue={pick(v, "to", "")} error={e.to} />
+        <TextField label="من" id="season-from" name="from" type="date" min={today} defaultValue={pick(v, "from", "")} error={e.from} />
+        <TextField label="إلى" id="season-to" name="to" type="date" min={today} defaultValue={pick(v, "to", "")} error={e.to} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <TextField label="سعر الليلة (ر.س)" name="price" {...money} defaultValue={pick(v, "price", "")} error={e.price} />
-        <TextField label="أقل ليالٍ (اختياري)" name="min_nights" inputMode="numeric" dir="ltr" className="text-end" defaultValue={pick(v, "min_nights", "")} error={e.min_nights} />
+        <TextField label="سعر الليلة (ر.س)" id="season-price" name="price" {...money} defaultValue={pick(v, "price", "")} error={e.price} />
+        <TextField label="أقل ليالٍ (اختياري)" id="season-min-nights" name="min_nights" inputMode="numeric" dir="ltr" className="text-end" defaultValue={pick(v, "min_nights", "")} error={e.min_nights} />
       </div>
       {e.form && <FieldError>{e.form}</FieldError>}
       <Button type="submit" size="sm" variant="outline" loading={pending}>إضافة موسم</Button>
@@ -104,8 +104,8 @@ function DateForm({ propertyId, today }: { propertyId: string; today: string }) 
   return (
     <form action={action} noValidate className="mt-4 space-y-3 border-t border-line/70 pt-4">
       <div className="grid grid-cols-2 gap-2">
-        <TextField label="اليوم" name="date" type="date" min={today} defaultValue={pick(v, "date", "")} error={e.date} />
-        <TextField label="السعر (ر.س)" name="price" {...money} defaultValue={pick(v, "price", "")} error={e.price} />
+        <TextField label="اليوم" id="date-date" name="date" type="date" min={today} defaultValue={pick(v, "date", "")} error={e.date} />
+        <TextField label="السعر (ر.س)" id="date-price" name="price" {...money} defaultValue={pick(v, "price", "")} error={e.price} />
       </div>
       {e.form && <FieldError>{e.form}</FieldError>}
       <Button type="submit" size="sm" variant="outline" loading={pending}>إضافة سعر ليوم محدد</Button>
@@ -122,7 +122,7 @@ function MinNights({ propertyId, value }: { propertyId: string; value: number })
       <h2 id="min-h" className="font-bold text-ink">أقل مدة إقامة</h2>
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <TextField label="عدد الليالي" name="min_nights" inputMode="numeric" dir="ltr" className="text-end"
+          <TextField label="عدد الليالي" id="prop-min-nights" name="min_nights" inputMode="numeric" dir="ltr" className="text-end"
             defaultValue={pick(state.ok ? undefined : state.values, "min_nights", value)} error={e.min_nights ?? e.form} />
         </div>
         <Button type="submit" size="sm" variant="outline" loading={pending}>حفظ</Button>

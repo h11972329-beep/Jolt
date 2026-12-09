@@ -24,9 +24,9 @@ export function pickList(values: Values, name: string, saved: (string | number)[
 }
 
 export function TextField({
-  label, name, error, required, hint, ...props
+  label, name, error, required, hint, id: idProp, ...props
 }: { label: string; name: string; error?: string; hint?: string } & InputProps) {
-  const id = `f-${name}`;
+  const id = idProp ?? `f-${name}`;
   return (
     <div>
       <Label htmlFor={id} required={required}>{label}</Label>

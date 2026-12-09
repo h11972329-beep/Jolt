@@ -212,3 +212,16 @@ test("only the server marks refunds", async () => {
     await expectDenied(as(c, who, () => c.query("select public.complete_finished_stays()")));
   }
 });
+
+test("pending_refunds claims what it returns, so two runners never send the same refund", async () => {
+  const b = await paidReadyBooking(c);
+  const { payment: pid } = await payTarget(c, "booking", b.token, b.amount);
+  await svc("select public.request_refund($1, 1000, 'test')", [pid]);
+  expect(await svc("select * from public.pending_refunds($1)", [pid])).toHaveLength(1);
+  expect(await svc("select * from public.pending_refunds($1)", [pid])).toEqual([]); // claimed by the first runner
+  const [r] = await refunds(pid);
+  await svc("select public.mark_refund($1, false, null, null, '{}')", [r.id]);
+  expect(await svc("select * from public.pending_refunds($1)", [pid])).toHaveLength(1); // a failure releases the claim
+  await c.query("update public.refunds set claimed_at = now() - interval '3 minutes' where id = $1", [r.id]);
+  expect(await svc("select * from public.pending_refunds($1)", [pid])).toHaveLength(1); // a stale claim expires
+});

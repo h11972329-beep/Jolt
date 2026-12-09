@@ -24,3 +24,7 @@ test("valid IBAN is accepted", () => {
 test("missing Supabase URL throws", () => {
   expect(() => parseEnv({ APP_ENV: "development" })).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
 });
+test("a pk_live with an sk_test is refused", () => {
+  expect(() => parseEnv({ ...base, MOYASAR_SECRET_KEY: "sk_test_abc", MOYASAR_PUBLISHABLE_KEY: "pk_live_abc" })).toThrow("KEY_MODE_MISMATCH");
+  expect(parseEnv({ ...base, MOYASAR_SECRET_KEY: "sk_test_abc", MOYASAR_PUBLISHABLE_KEY: "pk_test_abc" }).MOYASAR_PUBLISHABLE_KEY).toBe("pk_test_abc");
+});

@@ -7,7 +7,9 @@
 --   earned:    guest_funds −E, fees +F', each beneficiary +net          (E = paid − refunds requested; F' = fee borne)
 --   refund R:  guest_funds −R, gateway +R                               (the gateway fee is not returned)
 
-alter table public.refunds add column raw jsonb; -- the gateway's last answer; not granted to clients (0005 column grants)
+alter table public.refunds
+  add column raw jsonb,               -- the gateway's last answer; not granted to clients (0005 column grants)
+  add column claimed_at timestamptz;  -- a runner is sending it (pending_refunds); stale after 2 minutes
 
 -- 1. The paid payment of a booking or order, if any.
 create or replace function public.paid_payment_of(p_purpose text, p_id uuid) returns uuid
@@ -55,17 +57,30 @@ begin
 end $$;
 
 -- 3. What the server must send: pending and failed gateway refunds, with the card payment id (R1) and what the
---    gateway has already refunded by our records.
+--    gateway has already refunded by our records. Returned rows are claimed for 2 minutes, so two runners (a page load
+--    and the admin's retry) never send the same refund; a failure report releases the claim.
 create or replace function public.pending_refunds(p_payment uuid default null)
 returns table (refund_id uuid, payment_id uuid, gateway text, gateway_payment_id text, card_payment_id text,
                amount bigint, payment_amount bigint, already_refunded bigint)
-language sql stable security definer set search_path = public as $$
-  select r.id, py.id, py.gateway::text, py.gateway_payment_id, py.raw ->> 'card_payment_id', r.amount, py.amount,
+language plpgsql volatile security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  return query
+  with claimed as (
+    update public.refunds r set claimed_at = now()
+    where r.id in (
+      select x.id from public.refunds x join public.payments py on py.id = x.payment_id
+      where x.status in ('pending', 'failed') and py.gateway = 'moyasar' and (p_payment is null or py.id = p_payment)
+        and (x.claimed_at is null or x.claimed_at < now() - interval '2 minutes')
+      order by x.created_at
+      for update of x skip locked)
+    returning r.id, r.payment_id, r.amount, r.created_at
+  )
+  select cl.id, py.id, py.gateway::text, py.gateway_payment_id, py.raw ->> 'card_payment_id', cl.amount, py.amount,
          (select coalesce(sum(x.amount), 0)::bigint from public.refunds x where x.payment_id = py.id and x.status = 'sent')
-  from public.refunds r join public.payments py on py.id = r.payment_id
-  where r.status in ('pending', 'failed') and py.gateway = 'moyasar' and (p_payment is null or py.id = p_payment)
-  order by r.created_at
-$$;
+  from claimed cl join public.payments py on py.id = cl.payment_id
+  order by cl.created_at;
+end $$;
 
 -- 4. The server's report on one refund. Idempotent: a refund already sent is left alone.
 create or replace function public.mark_refund(p_refund uuid, p_ok boolean, p_gateway_refund_id text,
@@ -90,7 +105,7 @@ begin
     return;
   end if;
   if not coalesce(p_ok, false) then
-    update public.refunds set status = 'failed', raw = p_raw where id = r.id;
+    update public.refunds set status = 'failed', raw = p_raw, claimed_at = null where id = r.id;
     return;
   end if;
   update public.refunds set status = 'sent', gateway_refund_id = coalesce(p_gateway_refund_id, gateway_refund_id), raw = p_raw

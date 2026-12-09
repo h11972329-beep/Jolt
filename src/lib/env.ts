@@ -29,6 +29,11 @@ const schema = z
     if (env.APP_ENV === "development" && key.startsWith("sk_live_")) {
       ctx.addIssue({ code: "custom", message: "LIVE_KEY_IN_DEVELOPMENT", path: ["MOYASAR_SECRET_KEY"] });
     }
+    const pk = env.MOYASAR_PUBLISHABLE_KEY ?? "";
+    const mode = (k: string) => (/^(sk|pk)_test_/.test(k) ? "test" : /^(sk|pk)_live_/.test(k) ? "live" : null);
+    if (key && pk && mode(key) !== mode(pk)) {
+      ctx.addIssue({ code: "custom", message: "KEY_MODE_MISMATCH", path: ["MOYASAR_PUBLISHABLE_KEY"] });
+    }
   });
 
 export type Env = z.infer<typeof schema>;

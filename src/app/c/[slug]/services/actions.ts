@@ -1,0 +1,43 @@
+"use server";
+import { redirect } from "next/navigation";
+import { createPublicSupabase } from "@/lib/supabase/public";
+import { maskPhone } from "@/lib/booking/stay";
+import { parseOtp } from "@/lib/booking/schemas";
+import { orderErrorMessage } from "@/lib/orders/errors";
+import { parseContact, parseOrderRequest, type OrderOtpState, type OrderState } from "@/lib/orders/schemas";
+
+// Guest actions call the database as anon; every rule lives in the SECURITY DEFINER functions of 0020.
+const UNAVAILABLE = "الخدمة غير متاحة الآن، حاول لاحقاً";
+
+export async function sendOrderOtp(_prev: OrderOtpState, fd: FormData): Promise<OrderOtpState> {
+  const contact = parseContact(fd);
+  if (!contact.ok) return { ok: false, errors: contact.errors };
+  const order = parseOrderRequest(fd);
+  if (!order.ok) return { ok: false, errors: order.errors };
+  const sb = createPublicSupabase();
+  if (!sb) return { ok: false, message: UNAVAILABLE };
+  const { error } = await sb.rpc("request_otp", { p_phone: contact.data.phone });
+  if (error) return { ok: false, message: orderErrorMessage(error.message) };
+  return { ok: true, phone: maskPhone(contact.data.phone), sentAt: Date.now() };
+}
+
+export async function placeQrOrder(propertyId: string, _prev: OrderState, fd: FormData): Promise<OrderState> {
+  const order = parseOrderRequest(fd);
+  if (!order.ok) return { ok: false, errors: order.errors };
+  const contact = parseContact(fd);
+  if (!contact.ok) return { ok: false, errors: contact.errors };
+  const code = parseOtp(String(fd.get("otp") ?? ""));
+  if (!code) return { ok: false, errors: { otp: "أدخل الرمز المكوّن من 6 أرقام" } };
+  const sb = createPublicSupabase();
+  if (!sb) return { ok: false, message: UNAVAILABLE };
+  const { data, error } = await sb.rpc("create_service_order_qr", {
+    p_property: propertyId, p_service: order.data.serviceId, p_at: order.data.at, p_method: order.data.method,
+    p_name: contact.data.name, p_phone: contact.data.phone, p_code: code, p_notes: order.data.notes,
+  });
+  if (error) return { ok: false, message: orderErrorMessage(error.message) };
+  const row = (data as { tracking_token: string | null; error: string | null }[] | null)?.[0];
+  if (!row || row.error || !row.tracking_token) {
+    return row?.error?.startsWith("OTP_") ? { ok: false, errors: { otp: orderErrorMessage(row.error) } } : { ok: false, message: orderErrorMessage(row?.error) };
+  }
+  redirect(`/o/${row.tracking_token}`);
+}

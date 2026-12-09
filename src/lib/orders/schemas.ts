@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { toLatinDigits } from "@/lib/digits";
 import { run, str, type Parsed } from "@/lib/onboarding/schemas";
+import { normalizeSaudiMobile } from "@/lib/phone";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,3 +44,18 @@ export function parseMessage(raw: string): { ok: true; body: string } | { ok: fa
   if (body.length > 1000) return { ok: false, error: "الرسالة 1000 حرف كحد أقصى" };
   return { ok: true, body };
 }
+
+export type Contact = { name: string; phone: string };
+
+/** The QR guest's name (2–80) and Saudi mobile. */
+export function parseContact(fd: FormData): Parsed<"name" | "phone", Contact> {
+  const schema = z.object({
+    name: z.string().trim().min(2, "اكتب اسمك").max(80, "اكتب اسمك"),
+    phone: z.string().transform((v, ctx) => normalizeSaudiMobile(v) ?? (ctx.addIssue({ code: "custom", message: "رقم جوال سعودي يبدأ بـ 05" }), z.NEVER)),
+  });
+  return run(schema, { name: str(fd.get("name")), phone: str(fd.get("phone")) });
+}
+
+type FormField = Field | "name" | "phone" | "otp" | "form";
+export type OrderState = { ok: boolean; message?: string; errors?: Partial<Record<FormField, string>> };
+export type OrderOtpState = OrderState & { phone?: string; sentAt?: number };

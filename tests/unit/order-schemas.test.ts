@@ -26,3 +26,9 @@ test("a message is 1 to 1000 characters after trimming", () => {
   expect(parseMessage("   ")).toEqual({ ok: false, error: "اكتب رسالتك" });
   expect(parseMessage("x".repeat(1001))).toEqual({ ok: false, error: "الرسالة 1000 حرف كحد أقصى" });
 });
+
+test("the QR guest gives a name and a Saudi mobile", async () => {
+  const { parseContact } = await import("@/lib/orders/schemas");
+  expect(parseContact(fd({ name: " سارة ", phone: "٠٥٥١٢٣٤٥٦٧" }))).toEqual({ ok: true, data: { name: "سارة", phone: "0551234567" } });
+  expect(parseContact(fd({ name: "س", phone: "123" }))).toMatchObject({ ok: false, errors: { name: "اكتب اسمك", phone: "رقم جوال سعودي يبدأ بـ 05" } });
+});

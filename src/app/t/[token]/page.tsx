@@ -10,6 +10,11 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CopyReference } from "@/components/booking/copy-reference";
+import { loadPublicProperty } from "@/lib/booking/public.server";
+import { loadBookingOrders, loadGuestServices } from "@/lib/orders/data.server";
+import { addDays, todayRiyadh } from "@/lib/calendar/month";
+import { ServiceMenu } from "@/components/orders/service-menu";
+import { placeBookingOrder } from "./actions";
 
 export const metadata: Metadata = { title: "متابعة الحجز", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -32,6 +37,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
     ? `${formatDateAr(t.check_in.slice(0, 10))} · ${formatClock(t.check_in.slice(11))} – ${formatClock(t.check_out.slice(11))}`
     : `${formatStayRange(t.check_in.slice(0, 10), t.check_out.slice(0, 10))} · ${nightsLabel(t.nights)}`;
   const rules = policyLines(t.cancellation_rules);
+  const extras = t.status === "confirmed" ? await loadExtras(token, p.slug, t.check_in.slice(0, 10), t.check_out.slice(0, 10)) : null;
   return (
     <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-6">
       <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -61,6 +67,31 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
         )}
       </section>
 
+      {extras && (extras.orders.length > 0 || extras.services.length > 0) && (
+        <section aria-labelledby="extras-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
+          <h2 id="extras-h" className="font-bold text-ink">الخدمات الإضافية</h2>
+          {extras.orders.length > 0 && (
+            <ul className="mt-3 divide-y divide-line/70 text-sm">
+              {extras.orders.map((o) => (
+                <li key={o.reference}>
+                  <Link href={`/o/${o.tracking_token}`} className="flex items-center justify-between gap-3 py-2.5 hover:bg-canvas">
+                    <span className="min-w-0"><span className="block font-semibold text-ink">{o.service_name}</span>
+                      <span className="text-xs text-muted">{formatSAR(Number(o.total))}</span></span>
+                    <StatusBadge kind="order" status={o.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {extras.services.length > 0 && extras.dateMin <= extras.dateMax && (
+            <div className="mt-4">
+              <ServiceMenu services={extras.services} mode="booking" today={extras.today} dateMin={extras.dateMin} dateMax={extras.dateMax}
+                place={placeBookingOrder.bind(null, token)} />
+            </div>
+          )}
+        </section>
+      )}
+
       {t.owner_phone && (
         <section aria-labelledby="contact-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
           <h2 id="contact-h" className="font-bold text-ink">تواصل مع المالك</h2>
@@ -82,4 +113,13 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
       <p className="text-center text-xs text-muted">احفظ هذا الرابط لمتابعة حجزك.</p>
     </main>
   );
+}
+
+/** The booking's orders and what can still be ordered during the stay (from today until check-out). */
+async function loadExtras(token: string, slug: string, checkIn: string, checkOut: string) {
+  const prop = await loadPublicProperty(slug);
+  const [orders, services] = await Promise.all([loadBookingOrders(token), prop ? loadGuestServices(prop.id) : Promise.resolve([])]);
+  const today = todayRiyadh();
+  const dateMin = checkIn > today ? checkIn : today;
+  return { orders, services, today, dateMin, dateMax: addDays(checkOut, 0) };
 }

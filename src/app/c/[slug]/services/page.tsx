@@ -2,19 +2,37 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ConciergeBell } from "lucide-react";
 import { loadPublicProperty } from "@/lib/booking/public.server";
+import { loadGuestServices } from "@/lib/orders/data.server";
+import { todayRiyadh, addDays } from "@/lib/calendar/month";
+import { ServiceMenu } from "@/components/orders/service-menu";
+import { placeQrOrder, sendOrderOtp } from "./actions";
 
 export const metadata: Metadata = { title: "الخدمات الإضافية", robots: { index: false, follow: false } };
 
-/** Target of the printed in-chalet QR. Ordering services arrives with the services phase. */
+/** Target of the printed in-chalet QR: any guest orders the chalet's extra services with their phone and an OTP. */
 export default async function ServicesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = await loadPublicProperty(slug);
   if (!p) notFound();
+  const services = await loadGuestServices(p.id);
+  const today = todayRiyadh();
   return (
-    <main className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-4 py-16 text-center">
-      <ConciergeBell className="size-10 text-jolt" aria-hidden />
-      <h1 className="mt-4 text-xl font-bold text-ink">{p.name}</h1>
-      <p className="mt-2 text-sm text-muted">طلب الخدمات الإضافية أثناء إقامتك متاح قريباً.</p>
+    <main className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
+      <header>
+        <p className="text-sm text-muted">{p.name}</p>
+        <h1 className="text-2xl font-bold text-ink">الخدمات الإضافية</h1>
+        <p className="mt-1 text-sm text-muted">اطلب ما يزيد متعة إقامتك، ويصلك إلى الشاليه.</p>
+      </header>
+      {services.length === 0 ? (
+        <div className="flex flex-col items-center rounded-card border border-line/70 bg-white px-4 py-12 text-center shadow-soft">
+          <ConciergeBell className="size-10 text-jolt" aria-hidden />
+          <p className="mt-3 font-bold text-ink">الخدمات غير متاحة حالياً</p>
+          <p className="mt-1 text-sm text-muted">لا توجد خدمات يمكن طلبها لهذا الشاليه الآن.</p>
+        </div>
+      ) : (
+        <ServiceMenu services={services} mode="qr" today={today} dateMin={today} dateMax={addDays(today, 14)}
+          place={placeQrOrder.bind(null, p.id)} sendOtp={sendOrderOtp} />
+      )}
     </main>
   );
 }

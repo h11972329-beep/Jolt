@@ -1,25 +1,164 @@
 "use client";
-import { useState } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { Info, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input, FieldError } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { PublicCalendar, type Picked, type PublicDay } from "@/components/booking/public-calendar";
+import { quoteStay, sendOtpAction, submitRequestAction, type OtpState, type QuoteResult, type RequestState } from "@/app/c/[slug]/actions";
 import type { PublicPeriod } from "@/lib/booking/public.server";
-import { formatStayRange, nightsLabel } from "@/lib/booking/stay";
-import { nightsBetween } from "@/lib/dates";
+import { formatClock, formatStayRange, nightsLabel } from "@/lib/booking/stay";
+import { formatDateAr } from "@/lib/dates";
+import { formatSAR } from "@/lib/money";
+import { cn } from "@/lib/cn";
 
 export type PanelProps = {
   propertyId: string; mode: "live" | "preview"; unit: "night" | "period"; maxGuests: number; periods: PublicPeriod[];
   ym: string; grid: (string | null)[][]; days: Record<string, PublicDay>; prevHref: string | null; nextHref: string | null;
 };
 
-/** Date choice and (Task 4) price, phone check and request. */
+const card = "rounded-card border border-line/70 bg-white p-4 shadow-soft sm:p-5";
+const RESEND_AFTER = 60;
+
+/** Dates or period → server price → guest details → phone code → booking request. */
 export function BookingPanel(props: PanelProps) {
+  const { propertyId, mode, unit, periods } = props;
   const [picked, setPicked] = useState<Picked>({ checkIn: null, checkOut: null });
+  const [periodId, setPeriodId] = useState<string | null>(periods[0]?.id ?? null);
+  const [quote, setQuote] = useState<QuoteResult | null>(null);
+  const [quoting, startQuote] = useTransition();
+  const [guest, setGuest] = useState({ name: "", phone: "", guests: "", notes: "", otp: "" });
+  const [otp, otpAction, sendingOtp] = useActionState<OtpState, FormData>(sendOtpAction.bind(null, propertyId), { ok: false });
+  const [req, reqAction, sending] = useActionState<RequestState, FormData>(submitRequestAction.bind(null, propertyId), { ok: false });
+
+  const ready = unit === "period" ? !!picked.checkIn && !!periodId : !!picked.checkIn && !!picked.checkOut;
+  function ask(next: Picked, nextPeriod: string | null) {
+    setQuote(null);
+    const complete = unit === "period" ? !!next.checkIn && !!nextPeriod : !!next.checkIn && !!next.checkOut;
+    if (!complete) return;
+    startQuote(async () => {
+      setQuote(await quoteStay(propertyId, { checkIn: next.checkIn!, checkOut: unit === "period" ? null : next.checkOut, periodId: unit === "period" ? nextPeriod : null }));
+    });
+  }
+  const onSelect = (p: Picked) => { setPicked(p); ask(p, periodId); };
+  const onPeriod = (id: string) => { setPeriodId(id); ask(picked, id); };
+  const set = (k: keyof typeof guest) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setGuest((g) => ({ ...g, [k]: e.target.value }));
+  const errors = { ...otp.errors, ...req.errors };
+
   return (
     <div className="space-y-4">
-      <PublicCalendar ym={props.ym} grid={props.grid} days={props.days} unit={props.unit} value={picked} onSelect={setPicked}
+      <PublicCalendar ym={props.ym} grid={props.grid} days={props.days} unit={unit} value={picked} onSelect={onSelect}
         prevHref={props.prevHref} nextHref={props.nextHref} />
-      {picked.checkIn && picked.checkOut && (
-        <p className="text-sm text-ink">{formatStayRange(picked.checkIn, picked.checkOut)} · {nightsLabel(nightsBetween(picked.checkIn, picked.checkOut))}</p>
+
+      {unit === "period" && periods.length > 0 && (
+        <fieldset className={card}>
+          <legend className="sr-only">الفترة</legend>
+          <p className="font-bold text-ink">اختر الفترة</p>
+          <div className="mt-3 space-y-2">
+            {periods.map((p) => (
+              <label key={p.id} className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-control border px-3 py-2.5 text-sm",
+                periodId === p.id ? "border-jolt bg-jolt-50" : "border-line")}>
+                <span className="flex items-center gap-2">
+                  <input type="radio" name="period_choice" checked={periodId === p.id} onChange={() => onPeriod(p.id)} className="size-4 accent-[var(--color-jolt)]" />
+                  <span className="font-semibold text-ink">{p.name}</span>
+                  <span className="text-muted">{formatClock(p.start)} – {formatClock(p.end)}</span>
+                </span>
+                <span className="font-semibold text-ink">{formatSAR(p.price)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
+
+      {ready && (
+        <section className={card} aria-live="polite" aria-labelledby="sum-h">
+          <h2 id="sum-h" className="font-bold text-ink">ملخص الحجز</h2>
+          <p className="mt-1 text-sm text-muted">
+            {unit === "period" ? `${formatDateAr(picked.checkIn!)} · ${periods.find((p) => p.id === periodId)?.name ?? ""}` : formatStayRange(picked.checkIn!, picked.checkOut!)}
+          </p>
+          {quoting && <p className="mt-3 flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" aria-hidden /> جارٍ حساب السعر</p>}
+          {quote?.ok && (
+            <dl className="mt-3 flex items-baseline justify-between border-t border-line/70 pt-3">
+              <dt className="text-sm text-ink">{unit === "period" ? "الفترة" : nightsLabel(quote.nights)}</dt>
+              <dd className="text-xl font-bold text-ink">{formatSAR(quote.subtotal)}</dd>
+            </dl>
+          )}
+          {quote && !quote.ok && <p role="alert" className="mt-3 rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{quote.message}</p>}
+        </section>
+      )}
+
+      {mode === "preview" ? (
+        <p className={cn(card, "flex items-start gap-2 text-sm text-ink")}>
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden /> الحجز غير مفعّل بعد — هذه معاينة
+        </p>
+      ) : quote?.ok ? (
+        <form className={cn(card, "space-y-4")} noValidate aria-labelledby="guest-h">
+          <h2 id="guest-h" className="font-bold text-ink">بياناتك</h2>
+          <input type="hidden" name="unit" value={unit} />
+          <input type="hidden" name="check_in" value={picked.checkIn ?? ""} />
+          <input type="hidden" name="check_out" value={picked.checkOut ?? ""} />
+          <input type="hidden" name="period_id" value={periodId ?? ""} />
+          <Field id="g-name" label="الاسم" error={errors.name}>
+            <Input id="g-name" name="name" autoComplete="name" value={guest.name} onChange={set("name")} error={errors.name} />
+          </Field>
+          <Field id="g-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الحجز">
+            <Input id="g-phone" name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05XXXXXXXX"
+              className="text-end" value={guest.phone} onChange={set("phone")} error={errors.phone} />
+          </Field>
+          <Field id="g-guests" label={`عدد الضيوف (حتى ${props.maxGuests})`} error={errors.guests}>
+            <Input id="g-guests" name="guests" inputMode="numeric" dir="ltr" className="text-end" value={guest.guests} onChange={set("guests")} error={errors.guests} />
+          </Field>
+          <Field id="g-notes" label="ملاحظات (اختياري)" error={errors.notes}>
+            <Textarea id="g-notes" name="notes" rows={2} maxLength={500} value={guest.notes} onChange={set("notes")} />
+          </Field>
+
+          {otp.ok ? (
+            <>
+              <Field id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${otp.phone}`}>
+                <Input id="g-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
+                  className="text-center tracking-[0.4em]" value={guest.otp} onChange={set("otp")} error={errors.otp} />
+              </Field>
+              <p className="flex items-start gap-2 rounded-control bg-jolt-50 px-3 py-2 text-xs text-ink">
+                <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
+                هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه.
+              </p>
+              <Button type="submit" formAction={reqAction} loading={sending} className="w-full">أرسل طلب الحجز</Button>
+              <Resend sentAt={otp.sentAt ?? 0} formAction={otpAction} pending={sendingOtp} />
+            </>
+          ) : (
+            <Button type="submit" formAction={otpAction} loading={sendingOtp} className="w-full">أرسل رمز التحقق</Button>
+          )}
+          {(req.message || otp.message) && (
+            <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{req.message ?? otp.message}</p>
+          )}
+        </form>
+      ) : null}
     </div>
+  );
+}
+
+function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error ? <FieldError>{error}</FieldError> : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+function Resend({ sentAt, formAction, pending }: { sentAt: number; formAction: (fd: FormData) => void; pending: boolean }) {
+  const [now, setNow] = useState(sentAt);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, RESEND_AFTER - Math.floor((now - sentAt) / 1000));
+  return (
+    <button type="submit" formAction={formAction} disabled={left > 0 || pending}
+      className="w-full text-center text-sm font-semibold text-jolt disabled:text-muted">
+      {left > 0 ? `إعادة إرسال الرمز بعد ${left} ث` : "إعادة إرسال الرمز"}
+    </button>
   );
 }

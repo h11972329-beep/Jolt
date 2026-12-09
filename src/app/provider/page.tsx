@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ClipboardList, Clock, ShieldOff, Sparkles } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { listMyServices, loadMyProvider } from "@/lib/provider/data.server";
-import { EMPTY_COMPLETION, providerProgress, providerStage } from "@/lib/provider/steps";
+import { EMPTY_COMPLETION, providerHomeHint, providerProgress, providerStage } from "@/lib/provider/steps";
 import { StageNotice } from "@/components/provider/wizard-frame";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatCard } from "@/components/ui/stat-card";
@@ -24,7 +24,7 @@ export default async function ProviderHome({ searchParams }: { searchParams: Pro
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة الإكمال">
             <div className="h-full rounded-full bg-jolt" style={{ width: `${progress}%` }} />
           </div>
-          <p className="mt-2 text-sm text-muted">اكتمل {progress}٪ — أضف تغطيتك وخدماتك ثم أرسل للمراجعة.</p>
+          <p className="mt-2 text-sm text-muted">{providerHomeHint(progress)}</p>
           <Link href={me ? "/provider/onboarding/review" : "/provider/onboarding/business"} className={buttonVariants({ className: "mt-4" })}>أكمل الإعداد</Link>
         </section>
       )}

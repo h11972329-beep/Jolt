@@ -18,7 +18,7 @@ const ITEMS: Item[] = [
   { label: "الإعدادات", icon: Settings },
 ];
 
-const MOBILE = ["الرئيسية", "الحجوزات", "التقويم", "المشاركة"];
+const MOBILE = ["الرئيسية", "الحجوزات", "التقويم", "الخدمات", "المشاركة"];
 
 const isActive = (path: string, href: string) => path === href;
 

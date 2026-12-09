@@ -187,3 +187,46 @@ test("photo changes on a published service send it back to review, and paths sta
   await expectError(as(c, a.user, () => c.query("insert into public.service_images (service_id, path) values ($1, $2)",
     [a.serviceId, "../property-images/x/y.webp"])), "service_images_path");
 });
+
+test("submit_provider refuses a suspended or already-submitted provider", async () => {
+  const p = await draftProvider(c);
+  await completeProvider(c, p);
+  await as(c, p.user, () => c.query("select public.submit_provider()"));
+  await expectError(as(c, p.user, () => c.query("select public.submit_provider()")), "BAD_TRANSITION");
+  await review(admin, "admin_review_provider", p.providerId, "approve");
+  await review(admin, "admin_review_provider", p.providerId, "suspend", "مخالفة الشروط");
+  await expectError(as(c, p.user, () => c.query("select public.submit_provider()")), "BAD_TRANSITION");
+  expect((await c.query("select review_note from public.service_providers where id = $1", [p.providerId])).rows[0].review_note).toBe("مخالفة الشروط");
+});
+
+test("admin approve re-checks completion", async () => {
+  const p = await draftProvider(c);
+  await completeProvider(c, p);
+  await as(c, p.user, () => c.query("select public.submit_provider()"));
+  await c.query("delete from public.provider_coverage where provider_id = $1", [p.providerId]);
+  await expectError(review(admin, "admin_review_provider", p.providerId, "approve"), "INCOMPLETE");
+  expect(await status("service_providers", p.providerId)).toBe("pending");
+});
+
+test("owner_is_premium answers only for yourself", async () => {
+  const x = await approvedWithActiveService();
+  const owner = await createUser(c, { role: "owner" });
+  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'premium') where id = $1", [owner]);
+  const other = await createUser(c, { role: "owner" });
+  const ask = async (who: string | null) => (await as(c, who, () => c.query("select public.owner_is_premium($1) as ok", [owner]))).rows[0].ok;
+  expect(await ask(owner)).toBe(true);
+  expect(await ask(other)).toBe(false);
+  expect(await ask(admin)).toBe(true);
+  await expectDenied(ask(null));
+  await expectDenied(as(c, other, () => c.query("select public.owner_is_premium_internal($1)", [owner])));
+  const prop = await createProperty(c, owner);
+  await as(c, owner, () => c.query("insert into public.property_services (property_id, service_id) values ($1, $2)", [prop, x.serviceId]));
+});
+
+test("a provider cannot delete their own provider row", async () => {
+  const p = await draftProvider(c);
+  const del = await as(c, p.user, () => c.query("delete from public.service_providers where id = $1", [p.providerId]));
+  expect(del.rowCount).toBe(0);
+  const byAdmin = await as(c, admin, () => c.query("delete from public.service_providers where id = $1", [p.providerId]));
+  expect(byAdmin.rowCount).toBe(1);
+});

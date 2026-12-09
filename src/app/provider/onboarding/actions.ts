@@ -41,11 +41,13 @@ export async function saveProviderStep(step: ProviderFormStep, mode: "wizard" | 
     const p = parseCoverage(values);
     if (!p.ok) return fail(p.errors);
     const keep = p.data.map((r) => r.cityId);
-    const del = await sb.from("provider_coverage").delete().eq("provider_id", me!.id).not("city_id", "in", `(${keep.join(",")})`);
+    // Upsert first: if the delete then fails, the provider keeps extra cities rather than none.
     const up = await sb.from("provider_coverage").upsert(
       p.data.map((r) => ({ provider_id: me!.id, city_id: r.cityId, delivery_fee: r.deliveryFee, travel_minutes: r.travelMinutes })),
       { onConflict: "provider_id,city_id" });
-    if (del.error || up.error) return fail({ form: FAILED });
+    if (up.error) return fail({ form: FAILED });
+    const del = await sb.from("provider_coverage").delete().eq("provider_id", me!.id).not("city_id", "in", `(${keep.join(",")})`);
+    if (del.error) return fail({ form: FAILED });
   } else if (step === "payments") {
     const methods = values.method as string[];
     const p = parsePaymentMethods({ cash: methods.includes("cash"), online: methods.includes("online") });

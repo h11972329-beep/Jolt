@@ -28,3 +28,10 @@ export function providerStage(row: { status: ProviderStatus; submittedAt: string
   if (row.status === "suspended") return "suspended";
   return row.submittedAt ? "in_review" : "draft";
 }
+
+/** The draft-stage hint on the provider home: what is left, or that the file is ready to send. */
+export function providerHomeHint(progress: number): string {
+  return progress >= 100
+    ? "اكتمل ملفك — أرسله للمراجعة من صفحة المراجعة."
+    : `اكتمل ${progress}٪ — أكمل الخطوات الناقصة ثم أرسل للمراجعة.`;
+}

@@ -18,3 +18,12 @@ test("management links keep the property being worked on; home and add-property 
   expect(hrefs("إضافة شاليه")).toEqual(["/owner/onboarding/new"]);
   expect(screen.getAllByRole("link", { name: "التقويم" })[0].getAttribute("aria-current")).toBe("page");
 });
+
+test("the phone bottom bar includes the services page", async () => {
+  const { within } = await import("@testing-library/react");
+  render(<OwnerNav />);
+  const bar = screen.getAllByRole("navigation", { name: "قائمة المالك" }).at(-1)!;
+  const labels = within(bar).getAllByRole("link").map((a) => a.textContent?.trim());
+  expect(labels).toContain("الخدمات");
+  expect(labels).toHaveLength(5);
+});

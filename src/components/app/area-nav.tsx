@@ -29,7 +29,7 @@ export function AreaNav({ label, items, mobile }: { label: string; items: NavIte
         </ul>
       </nav>
       <nav aria-label={label} className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-white/95 backdrop-blur-md lg:hidden">
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
           {items.filter((it) => mobile.includes(it.label)).map((it) => (
             <li key={it.label}>
               {it.link ? (

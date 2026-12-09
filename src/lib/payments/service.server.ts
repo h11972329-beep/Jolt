@@ -42,6 +42,7 @@ export interface PaymentsDb {
   paymentByGatewayId(gatewayId: string): Promise<PaymentRow | null>;
   pendingRefunds(paymentId?: string): Promise<PendingRefund[]>;
   markRefund(refundId: string, ok: boolean, gatewayRefundId: string | null, refundedTotal: number | null, raw: unknown): Promise<void>;
+  paymentsOfTarget(purpose: Purpose, token: string): Promise<{ id: string; status: string; gateway_payment_id: string | null; created_at: string }[]>;
 }
 
 export type PaymentDeps = { db: PaymentsDb; gateway: PaymentGateway; testMode: boolean; baseUrl: string };
@@ -103,6 +104,15 @@ export function supabasePaymentsDb(sb: ReturnType<typeof createAdminSupabase>): 
         p_refund: refundId, p_ok: ok, p_gateway_refund_id: gatewayRefundId, p_refunded_total: refundedTotal, p_raw: raw,
       });
       fail(error);
+    },
+    async paymentsOfTarget(purpose, token) {
+      const target = purpose === "booking" ? "bookings" : "service_orders";
+      const { data, error } = await sb.from("payments")
+        .select(`id, status, gateway_payment_id, created_at, ${target}!inner(tracking_token)`)
+        .eq("gateway", "moyasar").eq(`${target}.tracking_token`, token);
+      fail(error);
+      return ((data ?? []) as { id: string; status: string; gateway_payment_id: string | null; created_at: string }[])
+        .map(({ id, status, gateway_payment_id, created_at }) => ({ id, status, gateway_payment_id, created_at }));
     },
   };
 }
@@ -206,4 +216,27 @@ export async function targetPathOf(paymentId: string, deps?: PaymentDeps): Promi
   if (p?.booking_token) return `/t/${p.booking_token}`;
   if (p?.order_token) return `/o/${p.order_token}`;
   return null;
+}
+
+/** On a guest page load: confirm attempts the payer may have finished (older than 10 s, so the redirect and callback
+ *  go first) and send any refunds of paid payments. A no-op without a configured gateway; never throws. */
+export async function refreshTarget(purpose: Purpose, token: string, deps?: PaymentDeps): Promise<void> {
+  if (!/^[0-9a-f]{48}$/.test(token)) return;
+  let d: PaymentDeps;
+  try {
+    d = deps ?? defaultDeps();
+  } catch {
+    return;
+  }
+  try {
+    for (const p of await d.db.paymentsOfTarget(purpose, token)) {
+      if (p.status === "initiated") {
+        if (p.gateway_payment_id && Date.now() - Date.parse(p.created_at) > 10_000) await syncPayment(p.id, d);
+      } else if (p.status !== "failed") {
+        await runPendingRefunds(p.id, d);
+      }
+    }
+  } catch (e) {
+    console.error("refreshTarget", (e as Error).message);
+  }
 }

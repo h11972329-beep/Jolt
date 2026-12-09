@@ -9,7 +9,7 @@ export type PublicProperty = {
   id: string; slug: string; name: string; type: "chalet" | "rest_house" | "villa"; city: string | null;
   address: string | null; description: string | null; lat: number | null; lng: number | null;
   roomsCount: number | null; facilitiesCount: number | null; maxGuests: number;
-  checkIn: string; checkOut: string; bookingUnit: "night" | "period"; minNights: number;
+  checkIn: string; checkOut: string; bookingUnit: "night" | "period"; bookingMode: "instant" | "request"; minNights: number;
   status: string; bookingsEnabled: boolean; isOwner: boolean;
   images: { url: string; caption: string | null }[];
   amenities: string[];
@@ -30,7 +30,7 @@ export async function loadPublicProperty(slug: string): Promise<PublicProperty |
   const { data: p } = await sb
     .from("properties")
     .select(`id, owner_id, slug, name, type, address, description, lat, lng, rooms_count, facilities_count, max_guests,
-      check_in_time, check_out_time, booking_unit, min_nights, status, bookings_enabled,
+      check_in_time, check_out_time, booking_unit, booking_mode, min_nights, status, bookings_enabled,
       city:cities(name_ar), policy:cancellation_policies(name, description, rules),
       property_images(path, caption, sort_order), property_amenities(amenity:amenities(name_ar)),
       pricing_rules(kind, weekdays, price), property_periods(id, name, start_time, end_time, price, sort_order)`)
@@ -49,7 +49,7 @@ export async function loadPublicProperty(slug: string): Promise<PublicProperty |
     address: p.address, description: p.description, lat: p.lat, lng: p.lng,
     roomsCount: p.rooms_count, facilitiesCount: p.facilities_count, maxGuests: p.max_guests ?? 1,
     checkIn: hhmm(p.check_in_time, "16:00"), checkOut: hhmm(p.check_out_time, "12:00"),
-    bookingUnit: p.booking_unit, minNights: p.min_nights ?? 1,
+    bookingUnit: p.booking_unit, bookingMode: p.booking_mode, minNights: p.min_nights ?? 1,
     status: p.status, bookingsEnabled: !!p.bookings_enabled, isOwner: !!auth.user && auth.user.id === p.owner_id,
     images: ((p.property_images ?? []) as { path: string; caption: string | null; sort_order: number }[])
       .sort((a, b) => a.sort_order - b.sort_order)

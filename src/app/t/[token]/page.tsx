@@ -15,23 +15,47 @@ import { loadBookingOrders, loadGuestServices } from "@/lib/orders/data.server";
 import { todayRiyadh } from "@/lib/calendar/month";
 import { orderWindow } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
-import { placeBookingOrder } from "./actions";
+import { PaymentCard } from "@/components/payments/payment-card";
+import { CancelBooking } from "@/components/payments/cancel-booking";
+import { loadCancelPreview, loadPaymentSummary } from "@/lib/payments/guest.server";
+import { refreshTarget } from "@/lib/payments/service.server";
+import { paymentsAvailable } from "@/lib/payments/available";
+import type { PaymentSummary } from "@/lib/payments/copy";
+import type { Tracking } from "@/lib/booking/tracking.server";
+import { cancelBooking, payBooking, placeBookingOrder } from "./actions";
 
 export const metadata: Metadata = { title: "متابعة الحجز", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 const NEXT: Partial<Record<string, string>> = {
+  pending_payment: "ادفع خلال المهلة لتثبيت حجزك، فالتواريخ محجوزة لك مؤقتاً.",
   pending_approval: "أرسلنا طلبك للمالك، ويصلك رده خلال 24 ساعة. الدفع يتم بالاتفاق معه.",
   confirmed: "حجزك مؤكد. تواصل مع المالك لترتيب الدفع وتفاصيل الوصول.",
   rejected: "اعتذر المالك عن هذا الطلب. يمكنك اختيار تواريخ أخرى.",
   cancelled: "أُلغي هذا الحجز.",
-  expired: "انتهت مهلة رد المالك على الطلب، وتحررت التواريخ.",
+  expired: "انتهت المهلة، وتحررت التواريخ.",
   completed: "نتمنى أنك استمتعت بإقامتك.",
 };
+// When the guest paid online, the owner's money is settled by Jolt: no «الدفع بالاتفاق».
+const NEXT_PAID: Partial<Record<string, string>> = {
+  pending_approval: "دفعت المبلغ، وأرسلنا طلبك للمالك ويصلك رده خلال 24 ساعة. إن اعتذر أو لم يرد يُعاد المبلغ كاملاً.",
+  confirmed: "حجزك مؤكد ومدفوع. تواصل مع المالك لتفاصيل الوصول.",
+};
 
-export default async function TrackingPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+function nextLine(t: Tracking, payment: PaymentSummary | null): string | undefined {
+  return (payment?.status === "paid" && NEXT_PAID[t.status]) || NEXT[t.status];
+}
+
+type PageProps = { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string }> };
+
+export default async function TrackingPage({ params, searchParams }: PageProps) {
+  const [{ token }, sp] = await Promise.all([params, searchParams]);
+  await refreshTarget("booking", token);
   const t = await loadTracking(token);
   if (!t) notFound();
+  const payment = await loadPaymentSummary(token);
+  const canPay = t.status === "pending_payment" && (await paymentsAvailable());
+  const showPayment = !!payment || t.status === "pending_payment";
+  const cancelPreview = t.status === "confirmed" && payment?.status === "paid" ? await loadCancelPreview(token) : null;
   const p = t.property;
   const isPeriod = t.nights === 0;
   const stay = isPeriod
@@ -39,6 +63,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
     : `${formatStayRange(t.check_in.slice(0, 10), t.check_out.slice(0, 10))} · ${nightsLabel(t.nights)}`;
   const rules = policyLines(t.cancellation_rules);
   const extras = t.status === "confirmed" ? await loadExtras(token, p.slug, t.check_in.slice(0, 10), t.check_out.slice(0, 10)) : null;
+  const onlineOrders = extras ? await paymentsAvailable() : false;
   return (
     <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-6">
       <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -46,7 +71,10 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
           <h1 className="text-xl font-bold text-ink">متابعة الحجز</h1>
           {t.status === "pending_approval" ? <Badge tone="amber">بانتظار موافقة المالك</Badge> : <StatusBadge kind="booking" status={t.status} />}
         </div>
-        <p className="mt-3 text-sm text-ink/90">{NEXT[t.status]}</p>
+        {sp.paid === "1" && (payment?.status === "paid"
+          ? <p role="status" className="mt-3 rounded-control bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">تم الدفع بنجاح، شكراً لك.</p>
+          : t.status === "pending_payment" && <p role="status" className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900">لم يكتمل الدفع بعد. إن دفعت للتو فقد يتأخر التأكيد قليلاً، حدّث الصفحة بعد دقيقة.</p>)}
+        <p className="mt-3 text-sm text-ink/90">{nextLine(t, payment)}</p>
         {t.owner_note && <p className="mt-2 rounded-control bg-canvas px-3 py-2 text-sm text-ink">ملاحظة المالك: {t.owner_note}</p>}
         <CopyReference reference={t.reference} />
       </section>
@@ -59,7 +87,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
           {t.guest_name && <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted">باسم</dt><dd className="text-ink">{t.guest_name}{t.guests_count ? ` · ${t.guests_count} ضيوف` : ""}</dd></div>}
           <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted">المبلغ</dt><dd className="font-bold text-ink">{formatSAR(Number(t.total))}</dd></div>
         </dl>
-        <p className="mt-2 text-xs text-muted">المبلغ المتفق عليه يُدفع للمالك مباشرة.</p>
+        {!showPayment && <p className="mt-2 text-xs text-muted">المبلغ المتفق عليه يُدفع للمالك مباشرة.</p>}
         {p.lat !== null && p.lng !== null && (
           <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noopener noreferrer"
             className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-jolt hover:underline">
@@ -67,6 +95,13 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
           </a>
         )}
       </section>
+
+      {showPayment && (
+        <PaymentCard amount={Number(t.total)} payment={payment}
+          holdUntil={t.status === "pending_payment" ? t.hold_expires_at : null}
+          pay={canPay ? payBooking.bind(null, token) : undefined} />
+      )}
+      {cancelPreview && <CancelBooking preview={cancelPreview} cancel={cancelBooking.bind(null, token)} />}
 
       {extras && (extras.orders.length > 0 || extras.services.length > 0) && (
         <section aria-labelledby="extras-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -87,6 +122,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
           {extras.services.length > 0 && (
             <div className="mt-4">
               <ServiceMenu services={extras.services} mode="booking" today={extras.today} dateMin={extras.dateMin} dateMax={extras.dateMax}
+                onlineAvailable={onlineOrders}
                 place={placeBookingOrder.bind(null, token)} />
             </div>
           )}

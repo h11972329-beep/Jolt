@@ -1,7 +1,7 @@
 vi.mock("server-only", () => ({}));
 import type { GatewayPayment, PaymentGateway } from "@/lib/payments/gateway";
 import { GatewayError } from "@/lib/payments/gateway";
-import { runPendingRefunds, startPayment, syncPayment, type PaymentsDb, type PendingRefund } from "@/lib/payments/service.server";
+import { refreshTarget, runPendingRefunds, startPayment, syncPayment, type PaymentsDb, type PendingRefund } from "@/lib/payments/service.server";
 
 const base = "https://jolt.test";
 
@@ -37,6 +37,7 @@ function fakeDb(over: Partial<PaymentsDb> = {}) {
     async paymentByGatewayId(gid) { rec("byGid", gid); return null; },
     async pendingRefunds(pid) { rec("pending", pid); return []; },
     async markRefund(...a) { rec("mark", ...a); },
+    async paymentsOfTarget() { return []; },
     ...over,
   };
   return { db, calls };
@@ -104,4 +105,24 @@ test("a refund failure is recorded and retried later", async () => {
   const g = fakeGateway({}, { refundFails: true });
   expect(await runPendingRefunds(undefined, { db, gateway: g.gw, testMode: true, baseUrl: base })).toEqual({ sent: 0, failed: 1 });
   expect(calls.mark).toEqual([["r-1", false, null, null, { error: "timeout" }]]);
+});
+
+test("refreshTarget syncs attempts older than 10 s and sends the refunds of paid ones", async () => {
+  const old = new Date(Date.now() - 60_000).toISOString();
+  const fresh = new Date().toISOString();
+  const { db, calls } = fakeDb({
+    async paymentsOfTarget(purpose, token) {
+      (calls.ofTarget ??= []).push([purpose, token]);
+      return [
+        { id: "p-1", status: "initiated", gateway_payment_id: "inv_1", created_at: old },
+        { id: "p-2", status: "initiated", gateway_payment_id: "inv_2", created_at: fresh },
+        { id: "p-3", status: "initiated", gateway_payment_id: null, created_at: old },
+        { id: "p-4", status: "paid", gateway_payment_id: "inv_4", created_at: old },
+      ];
+    },
+  });
+  await refreshTarget("booking", "b".repeat(48), { db, gateway: fakeGateway().gw, testMode: true, baseUrl: base });
+  expect(calls.ofTarget).toEqual([["booking", "b".repeat(48)]]);
+  expect(calls.byId).toEqual([["p-1"]]); // only the attached attempt older than 10 s is synced
+  expect(calls.pending).toEqual([["p-1"], ["p-4"]]);
 });

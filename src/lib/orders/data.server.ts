@@ -12,7 +12,7 @@ const fail = (what: string, e: { message: string }): never => { throw new Error(
 export type CommissionSnapshot = { rule_id: string; scope: string; provider_pct: number; owner_pct: number; platform_pct: number };
 
 export type OrderView = {
-  reference: string; status: OrderStatus; scheduled_at: string; created_at: string; respond_by: string | null;
+  reference: string; status: OrderStatus; scheduled_at: string; created_at: string; respond_by: string | null; pay_by: string | null;
   accepted_at: string | null; on_the_way_at: string | null; arrived_at: string | null; completed_at: string | null;
   eta_minutes: number | null; price: number; delivery_fee: number; total: number; payment_method: "cash" | "online"; guest_name: string;
   service: { name: string; images: string[] }; property: { name: string; slug: string };

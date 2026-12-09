@@ -6,6 +6,7 @@ import { loadGuestServices } from "@/lib/orders/data.server";
 import { todayRiyadh, addDays } from "@/lib/calendar/month";
 import { ORDER_DAYS_AHEAD } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
+import { paymentsAvailable } from "@/lib/payments/available";
 import { placeQrOrder, sendOrderOtp } from "./actions";
 
 export const metadata: Metadata = { title: "الخدمات الإضافية", robots: { index: false, follow: false } };
@@ -32,6 +33,7 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
         </div>
       ) : (
         <ServiceMenu services={services} mode="qr" today={today} dateMin={today} dateMax={addDays(today, ORDER_DAYS_AHEAD)}
+          onlineAvailable={await paymentsAvailable()}
           place={placeQrOrder.bind(null, p.id)} sendOtp={sendOrderOtp} />
       )}
     </main>

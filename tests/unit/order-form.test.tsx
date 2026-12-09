@@ -52,3 +52,16 @@ test("each field error is shown once, not twice", async () => {
   expect(await screen.findAllByText("اكتب اسمك")).toHaveLength(1);
   expect(screen.getAllByText("رقم جوال سعودي يبدأ بـ 05")).toHaveLength(1);
 });
+
+test("the order form lets online be chosen only when online payments are available", () => {
+  const { unmount } = render(<OrderForm service={svc} mode="booking" onlineAvailable {...base} />);
+  const online = screen.getByLabelText(/دفع إلكتروني/);
+  expect(online).toBeEnabled();
+  expect(screen.queryByText(/قريباً/)).toBeNull();
+  fireEvent.click(online);
+  expect(screen.getByRole("button", { name: "متابعة للدفع" })).toBeInTheDocument();
+  unmount();
+  render(<OrderForm service={{ ...svc, accepts_cash: false }} mode="booking" onlineAvailable {...base} />);
+  expect(screen.getByLabelText(/دفع إلكتروني/)).toBeChecked();
+  expect(screen.queryByLabelText(/نقداً/)).toBeNull();
+});

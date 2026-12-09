@@ -16,6 +16,9 @@ import { cn } from "@/lib/cn";
 export type PanelProps = {
   propertyId: string; mode: "live" | "preview"; unit: "night" | "period"; maxGuests: number; periods: PublicPeriod[];
   ym: string; grid: (string | null)[][]; days: Record<string, PublicDay>; prevHref: string | null; nextHref: string | null;
+  /** Online payment is available (paymentsAvailable): the request is paid at once on Moyasar's page. */
+  payOnline?: boolean;
+  bookingMode?: "instant" | "request";
 };
 
 const card = "rounded-card border border-line/70 bg-white p-4 shadow-soft sm:p-5";
@@ -124,9 +127,13 @@ export function BookingPanel(props: PanelProps) {
               </Field>
               <p className="flex items-start gap-2 rounded-control bg-jolt-50 px-3 py-2 text-xs text-ink">
                 <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
-                هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه.
+                {!props.payOnline
+                  ? "هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه."
+                  : props.bookingMode === "instant"
+                    ? "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. يتأكد حجزك فور الدفع."
+                    : "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. بعد الدفع يصل طلبك للمالك ويرد خلال 24 ساعة، وإن اعتذر يُعاد المبلغ كاملاً."}
               </p>
-              <Button type="submit" formAction={reqAction} loading={sending} className="w-full">أرسل طلب الحجز</Button>
+              <Button type="submit" formAction={reqAction} loading={sending} className="w-full">{props.payOnline ? "متابعة للدفع" : "أرسل طلب الحجز"}</Button>
               <Resend sentAt={sent.sentAt ?? 0} formAction={otpAction} pending={sendingOtp} />
             </>
           ) : (

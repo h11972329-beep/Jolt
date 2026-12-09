@@ -96,3 +96,13 @@ test("each field error is shown once, not twice", async () => {
   expect(await screen.findAllByText("اكتب اسمك")).toHaveLength(1);
   expect(screen.getAllByText("رقم جوال سعودي يبدأ بـ 05")).toHaveLength(1);
 });
+
+test("the booking panel says «متابعة للدفع» when payment is required", async () => {
+  sendOtpAction.mockResolvedValue({ ok: true, phone: "05****1234", sentAt: Date.now() });
+  render(<BookingPanel {...base} payOnline bookingMode="instant" />);
+  await pickTwoNights();
+  fireEvent.change(await screen.findByLabelText("الاسم"), { target: { value: "سارة" } });
+  fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" }));
+  expect(await screen.findByRole("button", { name: "متابعة للدفع" })).toBeInTheDocument();
+  expect(screen.getByText(/يتأكد حجزك فور الدفع/)).toBeInTheDocument();
+});

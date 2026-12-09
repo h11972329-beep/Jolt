@@ -18,6 +18,8 @@ type Props = {
   dateMax: string;
   place: (prev: OrderState, fd: FormData) => Promise<OrderState>;
   sendOtp?: (prev: OrderOtpState, fd: FormData) => Promise<OrderOtpState>;
+  /** Online payment is configured and on (paymentsAvailable): the provider's «دفع إلكتروني» can be chosen. */
+  onlineAvailable?: boolean;
 };
 
 const SLOTS = Array.from({ length: 36 }, (_, i) => {
@@ -26,8 +28,11 @@ const SLOTS = Array.from({ length: 36 }, (_, i) => {
 });
 const noop = async (s: OrderOtpState) => s;
 
-/** Ordering one service: when, how to pay, and — from the in-chalet QR — who, with an OTP. Cash only for now. */
-export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendOtp }: Props) {
+/** Ordering one service: when, how to pay (cash, or online once payments are available), and — from the in-chalet
+ *  QR — who, with an OTP. */
+export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendOtp, onlineAvailable = false }: Props) {
+  const online = onlineAvailable && service.accepts_online;
+  const [method, setMethod] = useState<"cash" | "online">(service.accepts_cash ? "cash" : "online");
   const [values, setValues] = useState({ date: dateMin, time: dateMin === today ? "now" : "16:00", name: "", phone: "", otp: "", notes: "" });
   const [placed, placeAction, placing] = useActionState<OrderState, FormData>(place, { ok: false });
   const [otp, otpAction, sendingOtp] = useActionState<OrderOtpState, FormData>(sendOtp ?? noop, { ok: false });
@@ -42,7 +47,7 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
   const errors = { ...otp.errors, ...placed.errors };
   const total = service.price + service.delivery_fee;
 
-  if (!service.accepts_cash) {
+  if (!service.accepts_cash && !online) {
     return <p className="rounded-control bg-canvas px-3 py-2 text-sm text-ink">هذه الخدمة تقبل الدفع الإلكتروني فقط، وهو متاح قريباً</p>;
   }
   const ready = mode === "booking" || !!sent;
@@ -65,16 +70,27 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-ink">طريقة الدفع</legend>
         <div className="grid gap-2">
-          <label className="flex items-center gap-2 rounded-control border border-jolt bg-jolt-50 px-3 py-2.5 text-sm">
-            <input type="radio" name="method" value="cash" defaultChecked className="size-4 accent-[var(--color-jolt)]" />
-            <Banknote className="size-4 text-jolt" aria-hidden /> نقداً للمزود عند الوصول
-          </label>
-          {service.accepts_online && (
+          {service.accepts_cash && (
+            <label className={cn("flex items-center gap-2 rounded-control border px-3 py-2.5 text-sm",
+              method === "cash" ? "border-jolt bg-jolt-50" : "border-line")}>
+              <input type="radio" name="method" value="cash" checked={method === "cash"} onChange={() => setMethod("cash")}
+                className="size-4 accent-[var(--color-jolt)]" />
+              <Banknote className="size-4 text-jolt" aria-hidden /> نقداً للمزود عند الوصول
+            </label>
+          )}
+          {service.accepts_online && (online ? (
+            <label className={cn("flex items-center gap-2 rounded-control border px-3 py-2.5 text-sm",
+              method === "online" ? "border-jolt bg-jolt-50" : "border-line")}>
+              <input type="radio" name="method" value="online" checked={method === "online"} onChange={() => setMethod("online")}
+                className="size-4 accent-[var(--color-jolt)]" />
+              <CreditCard className="size-4 text-jolt" aria-hidden /> دفع إلكتروني الآن (مدى، بطاقة، Apple Pay)
+            </label>
+          ) : (
             <label className="flex items-center gap-2 rounded-control border border-line px-3 py-2.5 text-sm text-muted">
               <input type="radio" name="method" value="online" disabled className="size-4" />
               <CreditCard className="size-4" aria-hidden /> دفع إلكتروني <span className="text-xs">(قريباً)</span>
             </label>
-          )}
+          ))}
         </div>
         {errors.method && <FieldError>{errors.method}</FieldError>}
       </fieldset>
@@ -108,10 +124,12 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
       )}
       <p className="flex items-start gap-2 rounded-control bg-jolt-50 px-3 py-2 text-xs text-ink">
         <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
-        يصل طلبك للمزود فوراً، وله 15 دقيقة للقبول أو الاعتذار.
+        {method === "online"
+          ? "تدفع الآن في صفحة ميسّر الآمنة، ثم يصل طلبك للمزود وله 15 دقيقة للقبول. إن اعتذر أو لم يرد يُعاد المبلغ كاملاً."
+          : "يصل طلبك للمزود فوراً، وله 15 دقيقة للقبول أو الاعتذار."}
       </p>
       {ready ? (
-        <Button type="submit" formAction={placeAction} loading={placing} className="w-full">أرسل الطلب</Button>
+        <Button type="submit" formAction={placeAction} loading={placing} className="w-full">{method === "online" ? "متابعة للدفع" : "أرسل الطلب"}</Button>
       ) : (
         <Button type="submit" formAction={otpAction} loading={sendingOtp} className="w-full">أرسل رمز التحقق</Button>
       )}

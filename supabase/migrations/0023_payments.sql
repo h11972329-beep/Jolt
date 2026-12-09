@@ -409,7 +409,67 @@ language sql stable security definer set search_path = public as $$
   limit 1
 $$;
 
--- 10. Grants.
+-- 10. The guest's tracking views also carry what the payment card needs: the hold, the payment state, the mode.
+create or replace function public.booking_by_token(p_token text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'reference', b.reference,
+    'status', b.status,
+    'payment_status', b.payment_status,
+    'hold_expires_at', b.hold_expires_at,
+    'booking_mode', p.booking_mode,
+    'created_at', b.created_at,
+    'check_in', to_char(lower(b.stay) at time zone 'Asia/Riyadh', 'YYYY-MM-DD"T"HH24:MI'),
+    'check_out', to_char(upper(b.stay) at time zone 'Asia/Riyadh', 'YYYY-MM-DD"T"HH24:MI'),
+    'nights', b.nights,
+    'total', b.total,
+    'guests_count', g.guests_count,
+    'guest_name', g.name,
+    'owner_note', case when b.status in ('rejected', 'cancelled') then b.owner_note end,
+    'owner_phone', case when b.status in ('pending_approval', 'confirmed') then u.phone end,
+    'cancellation_rules', b.cancellation_policy_snapshot,
+    'property', jsonb_build_object('name', p.name, 'slug', p.slug, 'address', p.address, 'lat', p.lat, 'lng', p.lng,
+                                   'check_in_time', p.check_in_time, 'check_out_time', p.check_out_time))
+  from public.bookings b
+  join public.properties p on p.id = b.property_id
+  left join public.booking_guests g on g.booking_id = b.id
+  left join public.users u on u.id = p.owner_id
+  where p_token ~ '^[0-9a-f]{48}$' and b.tracking_token = p_token
+$$;
+
+create or replace function public.order_by_token(p_token text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  j jsonb;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{48}$' then
+    return null;
+  end if;
+  perform public.expire_stale_orders();
+  select jsonb_build_object(
+    'reference', o.reference, 'status', o.status, 'scheduled_at', o.scheduled_at, 'created_at', o.created_at,
+    'respond_by', o.respond_by, 'pay_by', o.pay_by, 'accepted_at', o.accepted_at, 'on_the_way_at', o.on_the_way_at,
+    'arrived_at', o.arrived_at, 'completed_at', o.completed_at, 'eta_minutes', o.eta_minutes, 'price', o.price,
+    'delivery_fee', o.delivery_fee, 'total', o.total, 'payment_method', o.payment_method, 'guest_name', o.guest_name,
+    'service', jsonb_build_object('name', s.name,
+      'images', coalesce((select jsonb_agg(i.path order by i.sort_order, i.id) from public.service_images i where i.service_id = s.id), '[]'::jsonb)),
+    'property', jsonb_build_object('name', p.name, 'slug', p.slug),
+    'booking_token', b.tracking_token,
+    'provider_phone', case when o.status in ('accepted', 'on_the_way', 'arrived') then sp.contact_phone end,
+    'messages', coalesce((select jsonb_agg(jsonb_build_object('sender', m.sender, 'body', m.body, 'created_at', m.created_at)
+                                           order by m.created_at, m.id)
+                          from public.order_messages m where m.order_id = o.id), '[]'::jsonb))
+  into j
+  from public.service_orders o
+  join public.services s on s.id = o.service_id
+  join public.properties p on p.id = o.property_id
+  join public.service_providers sp on sp.id = o.provider_id
+  left join public.bookings b on b.id = o.booking_id
+  where o.tracking_token = p_token;
+  return j;
+end $$;
+
+-- 11. Grants.
 do $$
 declare f text;
 begin

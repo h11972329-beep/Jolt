@@ -247,3 +247,15 @@ test("payment_for_target shows a guest only their own payment summary", async ()
   await pay("service_order", o.token, o.amount);
   expect((await get(o.token)).status).toBe("paid");
 });
+
+test("the guest's tracking views carry the payment hold and state", async () => {
+  const b = await paidReadyBooking(c);
+  const view = async (fn: string, t: string) => (await as(c, null, () => c.query(`select public.${fn}($1) j`, [t]))).rows[0].j;
+  const bv = await view("booking_by_token", b.token);
+  expect(bv).toMatchObject({ status: "pending_payment", payment_status: "unpaid", booking_mode: "instant" });
+  expect(Math.abs(secondsFromNow(new Date(bv.hold_expires_at)) - 900)).toBeLessThan(5);
+  const o = await onlineOrder(c);
+  const ov = await view("order_by_token", o.token);
+  expect(ov).toMatchObject({ status: "pending_payment", payment_method: "online" });
+  expect(Math.abs(secondsFromNow(new Date(ov.pay_by)) - 900)).toBeLessThan(5);
+});

@@ -14,6 +14,7 @@ type Props = {
   dateMax: string;
   place: (prev: OrderState, fd: FormData) => Promise<OrderState>;
   sendOtp?: (prev: OrderOtpState, fd: FormData) => Promise<OrderOtpState>;
+  onlineAvailable?: boolean;
 };
 
 /** Services grouped by category; «اطلب» opens the order form under the chosen one. */

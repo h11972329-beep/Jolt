@@ -4,6 +4,8 @@ import { createPublicSupabase } from "@/lib/supabase/public";
 import { maskPhone } from "@/lib/booking/stay";
 import { parseOtp } from "@/lib/booking/schemas";
 import { orderErrorMessage } from "@/lib/orders/errors";
+import { paymentsAvailable } from "@/lib/payments/available";
+import { startPayment } from "@/lib/payments/service.server";
 import { parseContact, parseOrderRequest, type OrderOtpState, type OrderState } from "@/lib/orders/schemas";
 
 // Guest actions call the database as anon; every rule lives in the SECURITY DEFINER functions of 0020.
@@ -33,11 +35,17 @@ export async function placeQrOrder(propertyId: string, _prev: OrderState, fd: Fo
   const { data, error } = await sb.rpc("create_service_order_qr", {
     p_property: propertyId, p_service: order.data.serviceId, p_at: order.data.at, p_method: order.data.method,
     p_name: contact.data.name, p_phone: contact.data.phone, p_code: code, p_notes: order.data.notes,
+    p_online_ok: await paymentsAvailable(),
   });
   if (error) return { ok: false, message: orderErrorMessage(error.message) };
-  const row = (data as { tracking_token: string | null; error: string | null }[] | null)?.[0];
+  const row = (data as { tracking_token: string | null; error: string | null; payment_required: boolean }[] | null)?.[0];
   if (!row || row.error || !row.tracking_token) {
     return row?.error?.startsWith("OTP_") ? { ok: false, errors: { otp: orderErrorMessage(row.error) } } : { ok: false, message: orderErrorMessage(row?.error) };
+  }
+  if (row.payment_required) {
+    // Paid online: off to Moyasar; if the invoice cannot be created, the order page offers «ادفع الآن».
+    const pay = await startPayment("service_order", row.tracking_token);
+    if ("redirectUrl" in pay) redirect(pay.redirectUrl);
   }
   redirect(`/o/${row.tracking_token}`);
 }

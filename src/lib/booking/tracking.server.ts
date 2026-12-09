@@ -4,7 +4,8 @@ import type { RefundRule } from "@/lib/booking/stay";
 import type { BookingStatus } from "@/lib/status";
 
 export type Tracking = {
-  reference: string; status: BookingStatus; created_at: string; check_in: string; check_out: string; nights: number; total: number;
+  reference: string; status: BookingStatus; payment_status: string; hold_expires_at: string | null; booking_mode: "instant" | "request";
+  created_at: string; check_in: string; check_out: string; nights: number; total: number;
   guests_count: number | null; guest_name: string | null; owner_note: string | null; owner_phone: string | null;
   cancellation_rules: RefundRule[] | null;
   property: { name: string; slug: string; address: string | null; lat: number | null; lng: number | null; check_in_time: string | null; check_out_time: string | null };

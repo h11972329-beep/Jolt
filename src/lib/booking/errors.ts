@@ -7,6 +7,8 @@ const MESSAGES: Record<string, string> = {
   NO_PRICE: "لا يوجد سعر لهذه الأيام، تواصل مع المالك",
   PERIOD_INVALID: "اختر فترة من القائمة",
   BOOKINGS_CLOSED: "الحجز غير مفعّل لهذا الشاليه بعد",
+  PAYMENTS_CLOSED: "الدفع الإلكتروني غير متاح الآن، حاول بعد قليل",
+  NOT_CANCELLABLE: "لا يمكن إلغاء هذا الحجز الآن",
   OTP_INVALID: "الرمز غير صحيح",
   OTP_EXPIRED: "انتهت صلاحية الرمز، اطلب رمزاً جديداً",
   OTP_LOCKED: "تجاوزت عدد المحاولات، اطلب رمزاً جديداً",

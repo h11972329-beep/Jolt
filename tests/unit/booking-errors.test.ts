@@ -14,3 +14,8 @@ test("OTP_INVALID is not mistaken for a longer code that contains it", () => {
   expect(bookingErrorMessage("OTP_EXPIRED")).toBe("انتهت صلاحية الرمز، اطلب رمزاً جديداً");
   expect(bookingErrorMessage("TOO_MANY_REQUESTS")).toBe("لديك 3 طلبات مفتوحة، انتظر رد المالك");
 });
+
+test("payment errors read plainly", () => {
+  expect(bookingErrorMessage("PAYMENTS_CLOSED")).toBe("الدفع الإلكتروني غير متاح الآن، حاول بعد قليل");
+  expect(bookingErrorMessage("NOT_CANCELLABLE")).toBe("لا يمكن إلغاء هذا الحجز الآن");
+});

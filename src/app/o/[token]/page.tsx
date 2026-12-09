@@ -13,19 +13,24 @@ import { Countdown } from "@/components/orders/countdown";
 import { LiveRefresh } from "@/components/orders/live-refresh";
 import { MessageThread } from "@/components/orders/message-thread";
 import type { OrderStatus } from "@/lib/status";
+import { PaymentCard } from "@/components/payments/payment-card";
+import { loadPaymentSummary } from "@/lib/payments/guest.server";
+import { refreshTarget } from "@/lib/payments/service.server";
+import { paymentsAvailable } from "@/lib/payments/available";
 import { sendGuestMessage } from "./actions";
+import { payOrder } from "./pay";
 
 export const metadata: Metadata = { title: "متابعة الطلب", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 const NEXT: Record<OrderStatus, string> = {
-  pending_payment: "بانتظار إتمام الدفع.",
+  pending_payment: "ادفع خلال المهلة ليصل طلبك لمقدم الخدمة.",
   awaiting_provider: "أرسلنا طلبك لمقدم الخدمة، وسيرد خلال 15 دقيقة.",
   accepted: "قبل مقدم الخدمة طلبك، وسيبلغك حين ينطلق إليك.",
   on_the_way: "مقدم الخدمة في الطريق إليك.",
   arrived: "وصل مقدم الخدمة إلى الشاليه.",
   completed: "اكتملت الخدمة، نتمنى أنها أسعدتك.",
   rejected: "اعتذر مقدم الخدمة عن هذا الطلب، ويمكنك طلب خدمة أخرى.",
-  expired: "لم يرد مقدم الخدمة خلال 15 دقيقة، فأُلغي الطلب تلقائياً.",
+  expired: "انتهت المهلة، فأُلغي الطلب تلقائياً.",
   cancelled: "أُلغي هذا الطلب.",
   refunded: "استُرد مبلغ هذا الطلب.",
 };
@@ -34,10 +39,16 @@ const clock = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { hour: "numeric", minu
 const when = (iso: string) => `${formatDateAr(iso)} · ${clock.format(new Date(iso))}`;
 const card = "rounded-card border border-line/70 bg-white p-5 shadow-soft";
 
-export default async function OrderPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+type PageProps = { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string }> };
+
+export default async function OrderPage({ params, searchParams }: PageProps) {
+  const [{ token }, sp] = await Promise.all([params, searchParams]);
+  await refreshTarget("service_order", token);
   const o = await loadOrderByToken(token);
   if (!o) notFound();
+  const online = o.payment_method === "online";
+  const payment = online ? await loadPaymentSummary(token) : null;
+  const canPay = o.status === "pending_payment" && (await paymentsAvailable());
   const eta = etaDeadline(o);
   const open = OPEN.includes(o.status);
   const steps = [
@@ -55,6 +66,9 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           <h1 className="text-xl font-bold text-ink">متابعة الطلب</h1>
           <StatusBadge kind="order" status={o.status} />
         </div>
+        {sp.paid === "1" && (payment?.status === "paid"
+          ? <p role="status" className="mt-3 rounded-control bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">تم الدفع بنجاح، وأرسلنا طلبك لمقدم الخدمة.</p>
+          : o.status === "pending_payment" && <p role="status" className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900">لم يكتمل الدفع بعد. إن دفعت للتو فقد يتأخر التأكيد قليلاً، حدّث الصفحة بعد دقيقة.</p>)}
         <p className="mt-3 text-sm text-ink/90">{NEXT[o.status]}</p>
         {o.status === "awaiting_provider" && o.respond_by && (
           <p className="mt-3 flex items-center justify-between rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -83,13 +97,18 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">التوصيل</dt><dd className="text-ink">{formatSAR(o.delivery_fee)}</dd></div>
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">الإجمالي</dt><dd className="font-bold text-ink">{formatSAR(o.total)}</dd></div>
         </dl>
-        <p className="mt-2 text-xs text-muted">يُدفع نقداً لمقدم الخدمة عند الوصول.</p>
+        <p className="mt-2 text-xs text-muted">{online ? "دفع إلكتروني عبر ميسّر." : "يُدفع نقداً لمقدم الخدمة عند الوصول."}</p>
         {steps.length > 1 && (
           <ol className="mt-3 space-y-1 border-t border-line/70 pt-3 text-sm">
             {steps.map((s) => <li key={s.label} className="flex justify-between gap-4"><span className="text-ink">{s.label}</span><span className="text-muted">{clock.format(new Date(s.at))}</span></li>)}
           </ol>
         )}
       </section>
+
+      {online && (
+        <PaymentCard amount={o.total} payment={payment} holdUntil={o.status === "pending_payment" ? o.pay_by : null}
+          pay={canPay ? payOrder.bind(null, token) : undefined} />
+      )}
 
       <section aria-labelledby="msg-h" className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2">

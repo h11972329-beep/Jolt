@@ -102,3 +102,55 @@ export async function premiumOwnerWithEnabledService(c: pg.Client): Promise<Mark
   await c.query("update public.feature_flags set enabled = true where key = 'services_marketplace'");
   return { admin, owner, prop, provider, serviceId, ruleId };
 }
+
+let fixturePhone = 30000000 + (Date.now() % 60000000);
+/** A fresh guest phone number (05xxxxxxxx). */
+export const guestPhone = () => `05${String(fixturePhone++).padStart(8, "0")}`;
+
+/** Requests an OTP for `phone` as anon and returns the plain code from the outbox. */
+export async function guestOtp(c: pg.Client, phone: string): Promise<string> {
+  await as(c, null, () => c.query("select public.request_otp($1)", [phone]));
+  return (await c.query("select payload->>'code' code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1",
+    [phone])).rows[0].code;
+}
+
+export type ReadyBooking = { owner: string; prop: string; id: string; token: string; reference: string; phone: string; amount: number };
+
+/** An online booking request (2 nights, 40 days ahead) on a fresh active chalet in the given booking mode, still
+ *  pending_payment. Turns stay_bookings and online_payments on; callers turn them off in afterAll. */
+export async function paidReadyBooking(c: pg.Client, opts: { mode?: "instant" | "request" } = {}): Promise<ReadyBooking> {
+  const { createUser } = await import("./helpers");
+  const owner = await createUser(c, { role: "owner" });
+  const prop = await completeProperty(c, owner);
+  await c.query("update public.users set phone = '0555555555' where id = $1", [owner]);
+  await c.query("update public.properties set status = 'active', bookings_enabled = true, booking_mode = $2 where id = $1",
+    [prop, opts.mode ?? "instant"]);
+  await c.query("update public.feature_flags set enabled = true where key in ('stay_bookings', 'online_payments')");
+  const phone = guestPhone();
+  const code = await guestOtp(c, phone);
+  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const { rows } = await as(c, null, () => c.query(
+    "select * from public.create_booking_request($1, $2, $3, null, 'سارة أحمد', $4, $5, 4, null, true)",
+    [prop, day(40), day(42), phone, code]));
+  if (rows[0].error) throw new Error(rows[0].error);
+  const b = (await c.query("select id, reference, total from public.bookings where tracking_token = $1", [rows[0].tracking_token])).rows[0];
+  return { owner, prop, id: b.id, token: rows[0].tracking_token, reference: b.reference, phone, amount: Number(b.total) };
+}
+
+export type ReadyOrder = { m: Market; id: string; token: string; reference: string; phone: string; amount: number };
+
+/** An online QR order (price 30000 + delivery 5000) in pending_payment. Turns services_marketplace and online_payments
+ *  on; callers turn them off in afterAll. */
+export async function onlineOrder(c: pg.Client, m?: Market): Promise<ReadyOrder> {
+  const market = m ?? (await premiumOwnerWithEnabledService(c));
+  await c.query("update public.feature_flags set enabled = true where key = 'online_payments'");
+  const phone = guestPhone();
+  const code = await guestOtp(c, phone);
+  const at = new Date(Date.now() + 2 * 3600e3).toISOString();
+  const { rows } = await as(c, null, () => c.query(
+    "select * from public.create_service_order_qr($1, $2, $3, 'online', 'سارة', $4, $5, null, true)",
+    [market.prop, market.serviceId, at, phone, code]));
+  if (rows[0].error) throw new Error(rows[0].error);
+  const o = (await c.query("select id, reference, total from public.service_orders where tracking_token = $1", [rows[0].tracking_token])).rows[0];
+  return { m: market, id: o.id, token: rows[0].tracking_token, reference: o.reference, phone, amount: Number(o.total) };
+}

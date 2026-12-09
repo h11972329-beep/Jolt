@@ -2,6 +2,9 @@ import { ClipboardList, Inbox, Store, Users } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { StatCard } from "@/components/ui/stat-card";
+import { OutboxCard } from "@/components/admin/outbox-card";
+import { loadOutbox } from "@/lib/admin/outbox.server";
+import { env } from "@/lib/env";
 
 async function countRole(sb: Awaited<ReturnType<typeof createServerSupabase>>, key: "owner" | "provider") {
   const { count } = await sb.from("user_roles").select("user_id, roles!inner(key)", { count: "exact", head: true }).eq("roles.key", key);
@@ -16,6 +19,7 @@ export default async function AdminHome() {
     countRole(sb, "provider"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("status", "new").then((r) => r.count ?? 0),
   ]);
+  const outbox = await loadOutbox();
   const { count: pendingCount } = await sb.from("properties").select("id", { count: "exact", head: true }).eq("status", "pending_review");
   const { data: pending } = await sb.from("properties")
     .select("id, name, updated_at, owner:users!properties_owner_id_fkey(full_name), city:cities(name_ar)")
@@ -59,6 +63,7 @@ export default async function AdminHome() {
         )}
         <p className="mt-3 text-xs text-muted">الاعتماد والرفض قريباً.</p>
       </section>
+      <OutboxCard rows={outbox} showCodes={env().APP_ENV === "development"} />
     </div>
   );
 }

@@ -14,3 +14,18 @@ export function submitErrorMessage(message: string | undefined): { message: stri
   const code = Object.keys(INCOMPLETE).find((k) => message?.includes(k));
   return code ? INCOMPLETE[code] : { message: "حدث خطأ غير متوقع، حاول مرة أخرى", step: null };
 }
+
+const CODES: Record<string, string> = {
+  DAY_BOOKED: "يوجد حجز في هذا اليوم",
+  MIN_PHOTOS: "يجب أن تبقى 3 صور على الأقل لشاليه قيد المراجعة أو نشط",
+  SLUG_LOCKED: "لا يمكن تغيير الرابط بعد إرسال الشاليه للمراجعة",
+  IMAGE_SET_MISMATCH: "تغيّرت الصور، أعدنا تحميلها",
+  RANGE_TOO_LONG: "المدة المطلوبة طويلة جداً",
+};
+
+/** Arabic copy for a database error from the property-management RPCs and gates (0011–0013). */
+export function dbErrorMessage(err: { code?: string; message?: string } | null | undefined): string {
+  if (err?.code === "23P01") return "تتداخل مع فترة أخرى";
+  const code = Object.keys(CODES).find((k) => err?.message?.includes(k));
+  return code ? CODES[code] : submitErrorMessage(err?.message).message;
+}

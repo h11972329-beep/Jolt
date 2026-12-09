@@ -7,14 +7,14 @@ import { slugError } from "@/lib/onboarding/slug";
 type Errors<F extends string> = Partial<Record<F | "form", string>>;
 export type Parsed<F extends string, D> = { ok: true; data: D } | { ok: false; errors: Errors<F> };
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
+export const str = (v: unknown) => (typeof v === "string" ? v : "");
 const trimmed = (v: unknown) => str(v).trim();
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v !== "" ? [v] : []);
-const digits = (v: unknown) => toLatinDigits(trimmed(v));
+export const digits = (v: unknown) => toLatinDigits(trimmed(v));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function run<F extends string, D>(schema: z.ZodType<D>, input: unknown): Parsed<F, D> {
+export function run<F extends string, D>(schema: z.ZodType<D>, input: unknown): Parsed<F, D> {
   const r = schema.safeParse(input);
   if (r.success) return { ok: true, data: r.data };
   const errors: Errors<F> = {};
@@ -31,7 +31,7 @@ const optInt = (min: number, msg: string) =>
     .transform((v) => (v === "" ? null : Number(v)));
 
 /** Riyals → halalas; "" → null. */
-const money = (msg: string) =>
+export const money = (msg: string) =>
   z.preprocess(digits, z.string().transform((v, ctx) => {
     if (v === "") return null;
     try {
@@ -42,7 +42,7 @@ const money = (msg: string) =>
     return z.NEVER;
   }));
 
-const PRICE_MSG = "أدخل السعر بالريال، مثل 850";
+export const PRICE_MSG = "أدخل السعر بالريال، مثل 850";
 
 // Step 1 — details
 export type DetailsData = {

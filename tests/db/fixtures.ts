@@ -154,3 +154,19 @@ export async function onlineOrder(c: pg.Client, m?: Market): Promise<ReadyOrder>
   const o = (await c.query("select id, reference, total from public.service_orders where tracking_token = $1", [rows[0].tracking_token])).rows[0];
   return { m: market, id: o.id, token: rows[0].tracking_token, reference: o.reference, phone, amount: Number(o.total) };
 }
+
+let fixtureGateway = 0;
+/** The server's pay path as service_role: open_payment → attach_gateway_payment → confirm_payment('paid').
+ *  Returns the payment id and confirm's answer. */
+export async function payTarget(c: pg.Client, purpose: "booking" | "service_order", token: string, amount: number, fee = 0,
+                                isTest = false): Promise<{ payment: string; result: string }> {
+  const { asService } = await import("./helpers");
+  const gid = `inv_fx_${Date.now()}_${fixtureGateway++}`;
+  return asService(c, async () => {
+    const payment = (await c.query("select payment_id from public.open_payment($1, $2)", [purpose, token])).rows[0].payment_id as string;
+    await c.query("select public.attach_gateway_payment($1, $2, $3)", [payment, gid, isTest]);
+    const result = (await c.query("select public.confirm_payment($1, $2, 'paid', $3, 'SAR', $4, $5) r",
+      [payment, gid, amount, fee, JSON.stringify({ id: gid, card_payment_id: `pay_${gid}` })])).rows[0].r as string;
+    return { payment, result };
+  });
+}

@@ -5,6 +5,7 @@ import { ArrowRight, MapPin, Navigation, Phone } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { loadProviderOrder } from "@/lib/orders/data.server";
 import { formatSAR } from "@/lib/money";
+import { providerMoney } from "@/lib/orders/provider-money";
 import { formatDateAr } from "@/lib/dates";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,8 +30,7 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
   if (!o) notFound();
   const pr = o.property;
   const at = pr?.lat != null && pr?.lng != null ? `${pr.lat},${pr.lng}` : null;
-  const snap = o.commission_snapshot;
-  const owes = snap ? Math.floor((o.price * snap.owner_pct) / 10000) + Math.floor((o.price * snap.platform_pct) / 10000) : null;
+  const money = providerMoney(o);
   const open = OPEN.includes(o.status);
   return (
     <div className="space-y-4">
@@ -55,7 +55,7 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
           {o.eta_minutes && <div className="flex justify-between gap-4 py-2"><dt className="text-muted">زمن الوصول المقدر</dt><dd className="text-ink">{o.eta_minutes} دقيقة</dd></div>}
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">العميل</dt><dd className="text-ink">{o.guest_name}</dd></div>
         </dl>
-        <div className="mt-4"><OrderActions orderId={o.id} status={o.status} /></div>
+        <div className="mt-4"><OrderActions orderId={o.id} status={o.status} completeNote={money.completeNote} /></div>
       </section>
 
       <section aria-labelledby="loc-h" className={card}>
@@ -71,10 +71,12 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
       <section aria-labelledby="money-h" className={card}>
         <h2 id="money-h" className="font-bold text-ink">المبلغ</h2>
         <dl className="mt-3 divide-y divide-line/70 text-sm">
-          <div className="flex justify-between gap-4 py-2"><dt className="text-muted">الخدمة</dt><dd className="text-ink">{formatSAR(o.price)}</dd></div>
-          <div className="flex justify-between gap-4 py-2"><dt className="text-muted">التوصيل (لك كاملاً)</dt><dd className="text-ink">{formatSAR(o.delivery_fee)}</dd></div>
-          <div className="flex justify-between gap-4 py-2"><dt className="text-ink">تستلم نقداً</dt><dd className="font-bold text-ink">{formatSAR(o.total)}</dd></div>
-          {owes !== null && <div className="flex justify-between gap-4 py-2"><dt className="text-muted">حصة المالك والمنصة المستحقة عليك</dt><dd className="text-ink">{formatSAR(owes)}</dd></div>}
+          {money.rows.map((r) => (
+            <div key={r.label} className="flex justify-between gap-4 py-2">
+              <dt className={r.strong ? "text-ink" : "text-muted"}>{r.label}</dt>
+              <dd className={r.strong ? "font-bold text-ink" : "text-ink"}>{formatSAR(r.amount)}</dd>
+            </div>
+          ))}
         </dl>
       </section>
 

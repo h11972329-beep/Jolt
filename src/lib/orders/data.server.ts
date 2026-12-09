@@ -91,7 +91,7 @@ export async function loadProviderOrders(tab: ProviderTab): Promise<ProviderOrde
 }
 
 export type ProviderOrder = ProviderOrderRow & {
-  guest_name: string; guest_phone: string; price: number; delivery_fee: number; eta_minutes: number | null;
+  guest_name: string; guest_phone: string; price: number; delivery_fee: number; eta_minutes: number | null; payment_method: string;
   accepted_at: string | null; on_the_way_at: string | null; arrived_at: string | null; completed_at: string | null;
   commission_snapshot: CommissionSnapshot | null;
   property: { name: string; address: string | null; lat: number | null; lng: number | null } | null;
@@ -103,7 +103,7 @@ export async function loadProviderOrder(id: string): Promise<ProviderOrder | nul
   const sb = await createServerSupabase();
   await sb.rpc("expire_my_orders");
   const { data, error } = await sb.from("service_orders")
-    .select("id, reference, status, scheduled_at, respond_by, total, price, delivery_fee, eta_minutes, guest_name, guest_phone, accepted_at, on_the_way_at, arrived_at, completed_at, commission_snapshot, services(name), properties(name, address, lat, lng)")
+    .select("id, reference, status, scheduled_at, respond_by, total, price, delivery_fee, eta_minutes, payment_method, guest_name, guest_phone, accepted_at, on_the_way_at, arrived_at, completed_at, commission_snapshot, services(name), properties(name, address, lat, lng)")
     .eq("id", id).maybeSingle();
   if (error) fail("provider order", error);
   if (!data) return null;
@@ -113,7 +113,7 @@ export async function loadProviderOrder(id: string): Promise<ProviderOrder | nul
     properties: { name: string; address: string | null; lat: number | null; lng: number | null } | null };
   return {
     ...toRow(r), guest_name: r.guest_name, guest_phone: r.guest_phone, price: Number(r.price), delivery_fee: Number(r.delivery_fee),
-    eta_minutes: r.eta_minutes, accepted_at: r.accepted_at, on_the_way_at: r.on_the_way_at, arrived_at: r.arrived_at,
+    eta_minutes: r.eta_minutes, payment_method: r.payment_method, accepted_at: r.accepted_at, on_the_way_at: r.on_the_way_at, arrived_at: r.arrived_at,
     completed_at: r.completed_at, commission_snapshot: r.commission_snapshot, property: r.properties,
     messages: (msgs ?? []) as OrderMessage[],
   };

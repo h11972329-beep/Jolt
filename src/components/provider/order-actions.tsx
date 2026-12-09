@@ -15,7 +15,7 @@ const DONE: Record<OrderAction, string> = {
 };
 
 /** The provider's next step for an order; rejecting takes an optional reason and completing asks first. */
-export function OrderActions({ orderId, status }: { orderId: string; status: OrderStatus }) {
+export function OrderActions({ orderId, status, completeNote }: { orderId: string; status: OrderStatus; completeNote: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [dialog, setDialog] = useState<"reject" | "complete" | null>(null);
@@ -63,7 +63,7 @@ export function OrderActions({ orderId, status }: { orderId: string; status: Ord
           {dialog === "complete" && (
             <div className="space-y-4">
               <DialogTitle>تأكيد اكتمال الخدمة؟</DialogTitle>
-              <DialogDescription>بعد التأكيد تُسجَّل العمولة وحصة المالك المستحقة عليك من المبلغ النقدي.</DialogDescription>
+              <DialogDescription>{completeNote}</DialogDescription>
               {error && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
               <div className="flex gap-2">
                 <Button onClick={() => go("complete")} loading={pending}>نعم، اكتملت</Button>

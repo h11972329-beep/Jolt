@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { requireRole } from "@/lib/auth/session.server";
+import { requireOwnerProperty } from "@/lib/owner/current-property.server";
+import { loadPropertyServices } from "@/lib/owner/services.server";
+import { loadCategories } from "@/lib/provider/data.server";
+import { getFlags } from "@/lib/flags.server";
+import { ManageHeader } from "@/components/owner/manage-header";
+import { ServicesPicker } from "@/components/owner/services-picker";
+import { toggleService } from "./actions";
+
+export const metadata: Metadata = { title: "الخدمات" };
+
+export default async function OwnerServicesPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  const user = await requireRole("owner");
+  const { p: requested } = await searchParams;
+  const { property: p, all } = await requireOwnerProperty(requested);
+  const [{ premium, rows }, categories, flags] = await Promise.all([loadPropertyServices(p.id, user.id), loadCategories(), getFlags()]);
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <ManageHeader title="الخدمات" hint="اختر الخدمات التي تظهر لضيوفك في صفحة الشاليه" property={p} all={all} />
+      <ServicesPicker propertyId={p.id} premium={premium} marketplaceOn={flags.services_marketplace} categories={categories} rows={rows} toggle={toggleService} />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 import { Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, CalendarDays, Home, Images, PlusCircle, Settings, Share2, Ticket, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Home, Images, PlusCircle, Settings, Share2, Sparkles, Ticket, Wallet, type LucideIcon } from "lucide-react";
 import { AreaNav } from "@/components/app/area-nav";
 
 type Item = { label: string; icon: LucideIcon; href?: string; perProperty?: boolean };
@@ -11,6 +11,7 @@ const ITEMS: Item[] = [
   { label: "التقويم", icon: CalendarDays, href: "/owner/calendar", perProperty: true },
   { label: "الصور", icon: Images, href: "/owner/photos", perProperty: true },
   { label: "المشاركة", icon: Share2, href: "/owner/share", perProperty: true },
+  { label: "الخدمات", icon: Sparkles, href: "/owner/services", perProperty: true },
   { label: "إضافة شاليه", icon: PlusCircle, href: "/owner/onboarding/new" },
   { label: "الحجوزات", icon: Ticket, href: "/owner/bookings", perProperty: true },
   { label: "الأرباح", icon: Wallet },

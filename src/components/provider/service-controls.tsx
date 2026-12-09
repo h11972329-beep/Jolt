@@ -5,7 +5,7 @@ import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { resubmitService, setServiceActive } from "@/app/provider/services/actions";
-import { cn } from "@/lib/cn";
+import { Switch } from "@/components/ui/switch";
 
 /** The provider's own on/off switch; an off service takes no orders. */
 export function ServiceActiveSwitch({ id, name, active }: { id: string; name: string; active: boolean }) {
@@ -15,19 +15,13 @@ export function ServiceActiveSwitch({ id, name, active }: { id: string; name: st
   if (seen !== active) { setSeen(active); setOn(active); }
   const [busy, start] = useTransition();
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={`تشغيل ${name}`} disabled={busy}
-      onClick={() => start(async () => {
-        const next = !on;
-        setOn(next);
-        const r = await setServiceActive(id, next);
-        if (!r.ok) { setOn(!next); toast.error(r.errors?.form ?? "تعذر الحفظ"); }
-        else toast.success(next ? "الخدمة متاحة" : "أوقفت الخدمة");
-        router.refresh();
-      })}
-      className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-jolt/20 disabled:opacity-60",
-        on ? "bg-jolt" : "bg-ink/20")}>
-      <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-all", on ? "start-6" : "start-1")} aria-hidden />
-    </button>
+    <Switch checked={on} label={`تشغيل ${name}`} disabled={busy} onChange={(next) => start(async () => {
+      setOn(next);
+      const r = await setServiceActive(id, next);
+      if (!r.ok) { setOn(!next); toast.error(r.errors?.form ?? "تعذر الحفظ"); }
+      else toast.success(next ? "الخدمة متاحة" : "أوقفت الخدمة");
+      router.refresh();
+    })} />
   );
 }
 

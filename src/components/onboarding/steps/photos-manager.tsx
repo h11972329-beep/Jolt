@@ -6,10 +6,9 @@ import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/input";
-import { createBrowserSupabase } from "@/lib/supabase/client";
 import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/onboarding/steps";
-import { MAX_UPLOAD_BYTES, resizeToWebp } from "@/components/onboarding/image-resize";
-import { registerImage, removeImage, setCover } from "@/app/owner/onboarding/actions";
+import { uploadPhotos } from "@/components/owner/photo-uploader";
+import { removeImage, setCover } from "@/app/owner/onboarding/actions";
 import type { PropertyImage } from "@/lib/onboarding/data.server";
 
 export function PhotosManager({ propertyId, images, backHref, nextHref }: {
@@ -28,25 +27,8 @@ export function PhotosManager({ propertyId, images, backHref, nextHref }: {
     setError(undefined);
     const list = [...files].slice(0, room);
     if (files.length > room) setError(`يمكنك إضافة ${MAX_PHOTOS} صورة كحد أقصى`);
-    const sb = createBrowserSupabase();
-    setUploading({ done: 0, total: list.length });
-    for (const [i, file] of list.entries()) {
-      try {
-        if (file.size > 4 * MAX_UPLOAD_BYTES) throw new Error("الصورة كبيرة جداً");
-        const blob = await resizeToWebp(file);
-        const path = `${propertyId}/${crypto.randomUUID()}.webp`;
-        const up = await sb.storage.from("property-images").upload(path, blob, { contentType: "image/webp" });
-        if (up.error) throw new Error("تعذر رفع الصورة، حاول مرة أخرى");
-        const r = await registerImage(propertyId, path);
-        if (!r.ok) {
-          await sb.storage.from("property-images").remove([path]);
-          throw new Error(r.errors?.form ?? "تعذر حفظ الصورة، حاول مرة أخرى");
-        }
-      } catch (err) {
-        setError(`«${file.name}»: ${err instanceof Error ? err.message : "تعذر رفع الصورة"}`);
-      }
-      setUploading({ done: i + 1, total: list.length });
-    }
+    const failed = await uploadPhotos(propertyId, list, (done, total) => setUploading({ done, total }));
+    if (failed) setError(failed);
     setUploading(null);
     if (fileRef.current) fileRef.current.value = "";
     router.refresh();

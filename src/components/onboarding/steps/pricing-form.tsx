@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
 import { DraftForm } from "@/components/onboarding/draft-form";
-import { ChoiceGroup, StepFooter, TextField, pick, pickList } from "@/components/onboarding/fields";
+import { ChoiceGroup, StepFooter, TextField, pick, pickList, useSavedToast } from "@/components/onboarding/fields";
 import type { StepState } from "@/app/owner/onboarding/actions";
 import type { Period } from "@/lib/onboarding/schemas";
 import type { StepFormBase } from "./types";
@@ -26,13 +26,14 @@ function rowsFromValues(v: Record<string, string | string[]>, base: number): Row
   }));
 }
 
-export function PricingForm({ action, storageKey, savedAt, backHref, initial }: StepFormBase & {
+export function PricingForm({ action, storageKey, savedAt, backHref, footerLabel, initial }: StepFormBase & {
   initial: {
     bookingUnit: "night" | "period"; basePrice: number | null; weekendPrice: number | null; checkIn: string; checkOut: string;
     workingDays: number[]; minNights: number; periods: Period[];
   };
 }) {
   const [state, formAction, pending] = useActionState<StepState, FormData>(action, { ok: false });
+  useSavedToast(state);
   const e = state.errors ?? {};
   const v = state.values;
   const [unit, setUnit] = useState<string>(pick(v, "booking_unit", initial.bookingUnit));
@@ -107,7 +108,7 @@ export function PricingForm({ action, storageKey, savedAt, backHref, initial }: 
         options={DAYS.map((d, i) => ({ value: String(i), label: d }))}
         selected={pickList(v, "working_days", initial.workingDays)} error={e.working_days} />
 
-      <StepFooter backHref={backHref} pending={pending} formError={e.form} />
+      <StepFooter backHref={backHref} pending={pending} formError={e.form} label={footerLabel} />
     </DraftForm>
   );
 }

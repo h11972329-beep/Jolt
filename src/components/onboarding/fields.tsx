@@ -1,4 +1,6 @@
 "use client";
+import { useEffect } from "react";
+import { toast } from "@/components/ui/toaster";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -100,4 +102,11 @@ export function StepFooter({ backHref, pending, label = "حفظ ومتابعة",
       </div>
     </div>
   );
+}
+
+/** Shows the action's success message (edit pages return {ok:true, message}) as a toast. */
+export function useSavedToast(state: StepState) {
+  useEffect(() => {
+    if (state.ok && state.message) toast.success(state.message);
+  }, [state]);
 }

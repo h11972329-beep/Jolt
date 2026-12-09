@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DraftForm } from "@/components/onboarding/draft-form";
-import { ChoiceGroup, SelectField, StepFooter, TextField, pick } from "@/components/onboarding/fields";
+import { ChoiceGroup, SelectField, StepFooter, TextField, pick, useSavedToast } from "@/components/onboarding/fields";
 import type { StepState } from "@/app/owner/onboarding/actions";
 import type { StepFormBase } from "./types";
 
@@ -19,10 +19,13 @@ const TYPES = [
   { value: "villa", label: "فيلا" },
 ];
 
-export function DetailsForm({ action, storageKey, savedAt, backHref, initial, cities }: StepFormBase & {
+export function DetailsForm({ action, storageKey, savedAt, backHref, footerLabel, initial, cities, slugLocked = false }: StepFormBase & {
   initial: DetailsInitial; cities: { id: number; name: string }[];
+  /** After submission the slug is fixed: printed QR codes point at it. */
+  slugLocked?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<StepState, FormData>(action, { ok: false });
+  useSavedToast(state);
   const e = state.errors ?? {};
   const v = state.values;
   const locRef = useRef<HTMLInputElement>(null);
@@ -83,12 +86,14 @@ export function DetailsForm({ action, storageKey, savedAt, backHref, initial, ci
         <div dir="ltr" className="flex items-stretch overflow-hidden rounded-control border border-line bg-white focus-within:border-jolt focus-within:ring-4 focus-within:ring-jolt/10">
           <span className="grid place-items-center bg-canvas px-3 text-sm text-muted">/c/</span>
           <input id="f-slug" name="slug" defaultValue={pick(v, "slug", initial.slug)} maxLength={60} autoCapitalize="off" spellCheck={false}
+            readOnly={slugLocked} aria-readonly={slugLocked || undefined}
             aria-invalid={e.slug ? true : undefined} className="h-11 min-w-0 flex-1 px-3 text-[15px] focus:outline-none" />
         </div>
         {e.slug ? <p role="alert" className="mt-1.5 text-sm text-danger">{e.slug}</p>
+          : slugLocked ? <p className="mt-1.5 text-xs text-muted">لا يمكن تغيير الرابط بعد إرسال الشاليه للمراجعة، حتى لا تتعطل رموز QR المطبوعة.</p>
           : <p className="mt-1.5 text-xs text-muted">حروف إنجليزية صغيرة وأرقام وشرطات، مثل rose-chalet. ستضعه في واتساب لاحقاً.</p>}
       </div>
-      <StepFooter backHref={backHref} pending={pending} formError={e.form} />
+      <StepFooter backHref={backHref} pending={pending} formError={e.form} label={footerLabel} />
     </DraftForm>
   );
 }

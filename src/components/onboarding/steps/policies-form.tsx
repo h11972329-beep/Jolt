@@ -1,15 +1,16 @@
 "use client";
 import { useActionState } from "react";
 import { DraftForm } from "@/components/onboarding/draft-form";
-import { ChoiceGroup, StepFooter, TextField, pick } from "@/components/onboarding/fields";
+import { ChoiceGroup, StepFooter, TextField, pick, useSavedToast } from "@/components/onboarding/fields";
 import type { StepState } from "@/app/owner/onboarding/actions";
 import type { StepFormBase } from "./types";
 
-export function PoliciesForm({ action, storageKey, savedAt, backHref, initial, policies }: StepFormBase & {
+export function PoliciesForm({ action, storageKey, savedAt, backHref, footerLabel, initial, policies }: StepFormBase & {
   initial: { bookingMode: string; cancellationPolicyId: string | null; licenseNumber: string | null };
   policies: { id: string; name: string; description: string | null }[];
 }) {
   const [state, formAction, pending] = useActionState<StepState, FormData>(action, { ok: false });
+  useSavedToast(state);
   const e = state.errors ?? {};
   const v = state.values;
   return (
@@ -32,7 +33,7 @@ export function PoliciesForm({ action, storageKey, savedAt, backHref, initial, p
         defaultValue={pick(v, "license_number", initial.licenseNumber)} error={e.license_number}
         hint="يراجعه فريق Jolt قبل تفعيل استقبال الحجوزات."
       />
-      <StepFooter backHref={backHref} pending={pending} formError={e.form} />
+      <StepFooter backHref={backHref} pending={pending} formError={e.form} label={footerLabel} />
     </DraftForm>
   );
 }

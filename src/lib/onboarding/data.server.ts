@@ -5,7 +5,7 @@ import { createPublicSupabase, storagePublicBase } from "@/lib/supabase/public";
 import { firstIncompleteStep, progressFor, type PropertySnapshot, type StepKey } from "@/lib/onboarding/steps";
 import type { Period } from "@/lib/onboarding/schemas";
 
-export type PropertyImage = { id: string; path: string; url: string; isCover: boolean; sortOrder: number };
+export type PropertyImage = { id: string; path: string; url: string; isCover: boolean; sortOrder: number; caption: string | null };
 export type BankAccount = { bankName: string; iban: string; beneficiaryName: string; nationalIdLast4: string; status: string };
 
 export type OnboardingProperty = {
@@ -55,7 +55,7 @@ export async function loadProperty(id: string): Promise<OnboardingProperty | nul
     .select(`id, owner_id, slug, name, type, city_id, address, description, lat, lng, rooms_count, facilities_count, max_guests,
       check_in_time, check_out_time, booking_mode, booking_unit, min_nights, working_days, cancellation_policy_id,
       license_number, status, onboarding_step, updated_at,
-      property_images(id, path, is_cover, sort_order), property_amenities(amenity_id),
+      property_images(id, path, is_cover, sort_order, caption), property_amenities(amenity_id),
       pricing_rules(kind, weekdays, price), property_periods(name, start_time, end_time, price, sort_order)`)
     .eq("id", id)
     .maybeSingle();
@@ -70,9 +70,9 @@ export async function loadProperty(id: string): Promise<OnboardingProperty | nul
   ]);
 
   const base = storagePublicBase();
-  const images = ((p.property_images ?? []) as { id: string; path: string; is_cover: boolean; sort_order: number }[])
+  const images = ((p.property_images ?? []) as { id: string; path: string; is_cover: boolean; sort_order: number; caption: string | null }[])
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((i) => ({ id: i.id, path: i.path, url: `${base}/property-images/${i.path}`, isCover: i.is_cover, sortOrder: i.sort_order }));
+    .map((i) => ({ id: i.id, path: i.path, url: `${base}/property-images/${i.path}`, isCover: i.is_cover, sortOrder: i.sort_order, caption: i.caption }));
   const rules = (p.pricing_rules ?? []) as { kind: string; weekdays: number[] | null; price: number }[];
   const periods = ((p.property_periods ?? []) as { name: string; start_time: string; end_time: string; price: number; sort_order: number }[])
     .sort((a, b) => a.sort_order - b.sort_order)

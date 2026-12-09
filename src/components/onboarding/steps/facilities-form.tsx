@@ -1,15 +1,16 @@
 "use client";
 import { useActionState } from "react";
 import { DraftForm } from "@/components/onboarding/draft-form";
-import { ChoiceGroup, StepFooter, TextField, pick, pickList } from "@/components/onboarding/fields";
+import { ChoiceGroup, StepFooter, TextField, pick, pickList, useSavedToast } from "@/components/onboarding/fields";
 import type { StepState } from "@/app/owner/onboarding/actions";
 import type { StepFormBase } from "./types";
 
-export function FacilitiesForm({ action, storageKey, savedAt, backHref, initial, amenities }: StepFormBase & {
+export function FacilitiesForm({ action, storageKey, savedAt, backHref, footerLabel, initial, amenities }: StepFormBase & {
   initial: { maxGuests: number | null; roomsCount: number | null; facilitiesCount: number | null; amenityIds: number[] };
   amenities: { id: number; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState<StepState, FormData>(action, { ok: false });
+  useSavedToast(state);
   const e = state.errors ?? {};
   const v = state.values;
   const num = { inputMode: "numeric" as const, dir: "ltr", className: "text-end" };
@@ -25,7 +26,7 @@ export function FacilitiesForm({ action, storageKey, savedAt, backHref, initial,
         options={amenities.map((a) => ({ value: String(a.id), label: a.name }))}
         selected={pickList(v, "amenities", initial.amenityIds)} error={e.amenities}
       />
-      <StepFooter backHref={backHref} pending={pending} formError={e.form} />
+      <StepFooter backHref={backHref} pending={pending} formError={e.form} label={footerLabel} />
     </DraftForm>
   );
 }

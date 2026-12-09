@@ -16,6 +16,7 @@ export default async function AdminHome() {
     countRole(sb, "provider"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("status", "new").then((r) => r.count ?? 0),
   ]);
+  const { count: pendingCount } = await sb.from("properties").select("id", { count: "exact", head: true }).eq("status", "pending_review");
   const { data: pending } = await sb.from("properties")
     .select("id, name, updated_at, owner:users!properties_owner_id_fkey(full_name), city:cities(name_ar)")
     .eq("status", "pending_review").order("updated_at", { ascending: true }).limit(50);
@@ -30,7 +31,7 @@ export default async function AdminHome() {
         <StatCard label="الملاك" value={String(owners)} icon={Users} />
         <StatCard label="مقدمو الخدمات" value={String(providers)} icon={Store} />
         <StatCard label="استفسارات جديدة" value={String(inquiries)} icon={Inbox} />
-        <StatCard label="بانتظار المراجعة" value={String(queue.length)} icon={ClipboardList} />
+        <StatCard label="بانتظار المراجعة" value={String(pendingCount ?? 0)} icon={ClipboardList} />
       </div>
       <section aria-labelledby="queue-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
         <h2 id="queue-h" className="text-lg font-bold text-ink">شاليهات بانتظار المراجعة</h2>

@@ -16,7 +16,7 @@ const ITEMS: Item[] = [
   { label: "الإعدادات", icon: Settings },
 ];
 
-const isActive = (path: string, href: string) => (href === "/owner" ? path === href : path.startsWith("/owner/onboarding"));
+const isActive = (path: string, href: string) => path === href;
 
 /** Sidebar on wide screens, bottom bar on phones. Sections not built yet show as disabled with «قريباً». */
 export function OwnerNav() {

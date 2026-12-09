@@ -37,6 +37,10 @@ describe("facilities", () => {
 });
 
 describe("pricing", () => {
+  test("Arabic decimal separator in a price", () => {
+    const r = parsePricing({ ...pricing, base_price: "٨٥٠٫٥" });
+    expect(r.ok && r.data.basePrice).toBe(85050);
+  });
   test("Arabic-digit base price → halalas; empty weekend → null", () => {
     const r = parsePricing({ ...pricing, base_price: "٨٥٠" });
     expect(r.ok && r.data.basePrice).toBe(85000);

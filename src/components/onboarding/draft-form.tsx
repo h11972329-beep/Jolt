@@ -36,16 +36,16 @@ function writeForm(form: HTMLFormElement, values: Values) {
 
 /**
  * A form that keeps unsaved typing in localStorage (per property and step) and restores it when the
- * owner comes back, unless the step was saved after that typing.
+ * owner comes back, unless the step was saved after that typing. A null storageKey keeps nothing (bank details).
  */
 export function DraftForm({
   storageKey, savedAt, action, children, className,
-}: { storageKey: string; savedAt: string; action: (form: FormData) => void; children: React.ReactNode; className?: string }) {
+}: { storageKey: string | null; savedAt: string; action: (form: FormData) => void; children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const form = ref.current;
-    if (!form) return;
+    if (!form || !storageKey) return;
     let stored: Stored | null = null;
     try { stored = JSON.parse(localStorage.getItem(storageKey) ?? "null"); } catch {}
     const restore = mergeDraft<Values>({}, stored?.values ?? null, savedAt, stored?.at ?? null);

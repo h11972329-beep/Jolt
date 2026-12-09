@@ -24,6 +24,8 @@ function formValues(form: FormData): Record<string, string | string[]> {
     const all = form.getAll(key).filter((v): v is string => typeof v === "string");
     out[key] = all.length > 1 || key.endsWith("[]") || ["amenities", "working_days"].includes(key) || key.startsWith("period_") ? all : (all[0] ?? "");
   }
+  // An unchecked group sends nothing; record it as empty so the form doesn't fall back to saved ticks.
+  for (const key of ["amenities", "working_days"]) if (!(key in out)) out[key] = [];
   return out;
 }
 

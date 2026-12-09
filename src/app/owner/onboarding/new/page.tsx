@@ -9,12 +9,12 @@ import { createProperty } from "../actions";
 export const metadata: Metadata = { title: "أضف شاليهك" };
 
 export default async function NewProperty() {
-  await requireRole("owner");
+  const user = await requireRole("owner");
   const ref = await loadReference();
   return (
     <WizardFrame propertyId={null} current="details" completed={[]} progress={0} title="بيانات الشاليه" hint="ابدأ بالأساسيات، ويمكنك تعديلها لاحقاً.">
       <DetailsForm
-        action={createProperty} storageKey="jolt:onb:new:details" savedAt="" cities={ref.cities}
+        action={createProperty} storageKey={`jolt:onb:new:${user.id}:details`} savedAt="" cities={ref.cities}
         initial={{ name: "", type: "chalet", cityId: null, address: "", description: "", location: "", slug: suggestSlug("") }}
       />
     </WizardFrame>

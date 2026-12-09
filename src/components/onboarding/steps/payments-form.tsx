@@ -14,7 +14,7 @@ const VERIFY: Record<string, { label: string; tone: "amber" | "green" | "red" | 
   rejected: { label: "مرفوض", tone: "red" },
 };
 
-export function PaymentsForm({ action, storageKey, savedAt, backHref, skipHref, initial }: StepFormBase & {
+export function PaymentsForm({ action, savedAt, backHref, skipHref, initial }: StepFormBase & {
   skipHref: string;
   initial: { bankName: string; iban: string; beneficiaryName: string; nationalIdLast4: string; status: string } | null;
 }) {
@@ -23,7 +23,7 @@ export function PaymentsForm({ action, storageKey, savedAt, backHref, skipHref, 
   const v = state.values;
   const status = initial ? VERIFY[initial.status] : null;
   return (
-    <DraftForm storageKey={storageKey} savedAt={savedAt} action={formAction} className="space-y-5">
+    <DraftForm storageKey={null} savedAt={savedAt} action={formAction} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-canvas px-4 py-3 text-sm text-muted">
         <span>تُحوَّل إليه أرباحك من الحجوزات والعمولات. يمكنك إضافته لاحقاً قبل التفعيل.</span>
         {status && <Badge tone={status.tone}>{status.label}</Badge>}

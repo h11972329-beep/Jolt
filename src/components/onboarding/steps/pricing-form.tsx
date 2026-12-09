@@ -19,6 +19,13 @@ export function sarInput(h: number | null | undefined): string {
 
 type Row = { key: number; name: string; start: string; end: string; price: string };
 
+function rowsFromValues(v: Record<string, string | string[]>, base: number): Row[] {
+  const at = (k: string, i: number) => [v[k] ?? []].flat()[i] ?? "";
+  return [v.period_name ?? []].flat().map((name, i) => ({
+    key: base + i, name, start: at("period_start", i), end: at("period_end", i), price: at("period_price", i),
+  }));
+}
+
 export function PricingForm({ action, storageKey, savedAt, backHref, initial }: StepFormBase & {
   initial: {
     bookingUnit: "night" | "period"; basePrice: number | null; weekendPrice: number | null; checkIn: string; checkOut: string;
@@ -29,26 +36,32 @@ export function PricingForm({ action, storageKey, savedAt, backHref, initial }: 
   const e = state.errors ?? {};
   const v = state.values;
   const [unit, setUnit] = useState<string>(pick(v, "booking_unit", initial.bookingUnit));
-  const [rows, setRows] = useState<Row[]>(() => {
-    const names = v ? [v.period_name ?? []].flat() : null;
-    if (names) {
-      const at = (k: string, i: number) => [v?.[k] ?? []].flat()[i] ?? "";
-      return names.map((name, i) => ({ key: i, name, start: at("period_start", i), end: at("period_end", i), price: at("period_price", i) }));
+  const [rows, setRows] = useState<Row[]>(() =>
+    v ? rowsFromValues(v, 0) : initial.periods.map((p, i) => ({ key: i, name: p.name, start: p.start, end: p.end, price: sarInput(p.price) })),
+  );
+  // React resets the form after an action; rebuild the period rows (fresh keys remount them) from what was submitted.
+  const [seen, setSeen] = useState({ state, gen: 1 });
+  if (state !== seen.state) {
+    const gen = seen.gen + 1;
+    setSeen({ state, gen });
+    if (state.values) {
+      setRows(rowsFromValues(state.values, gen * 1000));
+      setUnit(pick(state.values, "booking_unit", initial.bookingUnit));
     }
-    return initial.periods.map((p, i) => ({ key: i, name: p.name, start: p.start, end: p.end, price: sarInput(p.price) }));
-  });
+  }
   const addRow = () => setRows((r) => [...r, { key: Date.now(), name: "", start: "08:00", end: "16:00", price: "" }]);
   const num = { inputMode: "decimal" as const, dir: "ltr", className: "text-end" };
   const input = "h-11 w-full rounded-control border border-line bg-white px-3 text-[15px] focus:border-jolt focus:outline-none focus:ring-4 focus:ring-jolt/10";
 
   return (
     <DraftForm storageKey={storageKey} savedAt={savedAt} action={formAction} className="space-y-6">
-      <fieldset>
+      {/* Uncontrolled + keyed: the post-action form reset would otherwise clear a controlled radio's DOM state. */}
+      <fieldset key={seen.gen}>
         <legend className="mb-2 text-sm font-medium text-ink">نظام الحجز</legend>
         <div className="grid grid-cols-2 gap-2">
           {[{ value: "night", label: "بالليلة" }, { value: "period", label: "بالفترة (صباحية / مسائية)" }].map((o) => (
             <label key={o.value} className="flex cursor-pointer items-center gap-3 rounded-control border border-line bg-white p-3 text-sm font-medium has-[:checked]:border-jolt has-[:checked]:bg-jolt-50">
-              <input type="radio" name="booking_unit" value={o.value} checked={unit === o.value} onChange={() => setUnit(o.value)} className="size-4 accent-[var(--color-jolt)]" />
+              <input type="radio" name="booking_unit" value={o.value} defaultChecked={unit === o.value} onChange={() => setUnit(o.value)} className="size-4 accent-[var(--color-jolt)]" />
               {o.label}
             </label>
           ))}

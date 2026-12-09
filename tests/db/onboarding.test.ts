@@ -204,3 +204,28 @@ test("three platform cancellation policies are readable by anon", async () => {
     ["صارمة", "متوسطة", "مرنة"].sort(),
   );
 });
+
+test("owner cannot insert a property straight into pending_review", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const city = (await c.query("select id from public.cities limit 1")).rows[0].id;
+  await expectError(
+    as(c, owner, () =>
+      c.query(
+        "insert into public.properties (owner_id, slug, name, city_id, status) values ($1, $2, 'x', $3, 'pending_review')",
+        [owner, `bypass-${Date.now()}`, city],
+      ),
+    ),
+    "INCOMPLETE_PHOTOS",
+  );
+});
+
+test("the same image path cannot be registered twice for a property", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const id = await createProperty(c, owner);
+  const path = `${id}/00000000-0000-4000-8000-000000000001.webp`;
+  await as(c, owner, () => c.query("insert into public.property_images (property_id, path, sort_order) values ($1, $2, 0)", [id, path]));
+  await expectError(
+    as(c, owner, () => c.query("insert into public.property_images (property_id, path, sort_order) values ($1, $2, 1)", [id, path])),
+    "23505",
+  );
+});

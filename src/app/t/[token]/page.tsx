@@ -12,7 +12,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { CopyReference } from "@/components/booking/copy-reference";
 import { loadPublicProperty } from "@/lib/booking/public.server";
 import { loadBookingOrders, loadGuestServices } from "@/lib/orders/data.server";
-import { addDays, todayRiyadh } from "@/lib/calendar/month";
+import { todayRiyadh } from "@/lib/calendar/month";
+import { orderWindow } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
 import { placeBookingOrder } from "./actions";
 
@@ -83,7 +84,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
               ))}
             </ul>
           )}
-          {extras.services.length > 0 && extras.dateMin <= extras.dateMax && (
+          {extras.services.length > 0 && (
             <div className="mt-4">
               <ServiceMenu services={extras.services} mode="booking" today={extras.today} dateMin={extras.dateMin} dateMax={extras.dateMax}
                 place={placeBookingOrder.bind(null, token)} />
@@ -120,6 +121,6 @@ async function loadExtras(token: string, slug: string, checkIn: string, checkOut
   const prop = await loadPublicProperty(slug);
   const [orders, services] = await Promise.all([loadBookingOrders(token), prop ? loadGuestServices(prop.id) : Promise.resolve([])]);
   const today = todayRiyadh();
-  const dateMin = checkIn > today ? checkIn : today;
-  return { orders, services, today, dateMin, dateMax: addDays(checkOut, 0) };
+  const window = orderWindow(today, checkIn, checkOut);
+  return { orders, services: window ? services : [], today, dateMin: window?.dateMin ?? today, dateMax: window?.dateMax ?? today };
 }

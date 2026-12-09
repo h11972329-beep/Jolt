@@ -153,15 +153,16 @@ test("the booking path uses the booking's guest and refuses an unconfirmed booki
   expect(list).toEqual([expect.objectContaining({ reference: r.reference, status: "awaiting_provider", total: 35000 })]);
 });
 
-test("commission_rule_for picks provider over service over category over global, then the latest", async () => {
+test("commission_rule_for picks service over provider over category over global, then the latest", async () => {
   const m = await premiumOwnerWithEnabledService(c);
   const cat = (await c.query("select category_id from public.services where id = $1", [m.serviceId])).rows[0].category_id;
   const pick = async () => (await c.query("select (public.commission_rule_for($1)).id", [m.serviceId])).rows[0].id;
   expect(await pick()).toBe(m.ruleId);
   const later = (await c.query("insert into public.commission_rules (scope, scope_id, provider_pct, owner_pct, platform_pct) values ('provider', $1, 7000, 2000, 1000) returning id", [m.provider.providerId])).rows[0].id;
   expect(await pick()).toBe(later);
-  await c.query("update public.commission_rules set active = false where scope = 'provider' and scope_id = $1", [m.provider.providerId]);
   const svc = (await c.query("insert into public.commission_rules (scope, scope_id, provider_pct, owner_pct, platform_pct) values ('service', $1, 8000, 2000, 0) returning id", [m.serviceId])).rows[0].id;
+  expect(await pick()).toBe(svc); // the service rule is narrower than its provider's rule (spec §6: most specific applies)
+  await c.query("update public.commission_rules set active = false where scope = 'provider' and scope_id = $1", [m.provider.providerId]);
   await c.query("insert into public.commission_rules (scope, scope_id, provider_pct, owner_pct, platform_pct) values ('category', $1, 9000, 1000, 0)", [String(cat)]);
   expect(await pick()).toBe(svc);
   await c.query("update public.commission_rules set active = false where id = $1", [svc]);
@@ -290,4 +291,47 @@ test("owners see only their chalets' orders", async () => {
   expect(mine.find((x) => x.id === o.id)?.owner_amount).toBeNull();
   const stranger = await createUser(c, { role: "owner" });
   expect((await as(c, stranger, () => c.query("select id from public.owner_service_orders where id = $1", [o.id]))).rowCount).toBe(0);
+});
+
+test("providers and owners cannot read guest tracking tokens; providers still read the columns their pages use", async () => {
+  const m = await premiumOwnerWithEnabledService(c);
+  const r = await qr(m);
+  const o = await orderRow(r.tracking_token!);
+  await expectDenied(as(c, m.provider.user, () => c.query("select tracking_token from public.service_orders where id = $1", [o.id])));
+  await expectDenied(as(c, m.provider.user, () => c.query("select * from public.service_orders where id = $1", [o.id])));
+  const ok = await as(c, m.provider.user, () => c.query(
+    "select id, reference, status, scheduled_at, respond_by, total, price, delivery_fee, eta_minutes, guest_name, guest_phone, accepted_at, on_the_way_at, arrived_at, completed_at, commission_snapshot, property_id, service_id from public.service_orders where id = $1", [o.id]));
+  expect(ok.rows).toHaveLength(1);
+  await expectDenied(as(c, m.owner, () => c.query("select tracking_token from public.service_orders")));
+});
+
+test("accept and reject racing on one order end in one state: the second waits on the row lock and gets BAD_TRANSITION", async () => {
+  const m = await premiumOwnerWithEnabledService(c);
+  const o = await orderRow((await qr(m)).tracking_token!);
+  const c2 = await db();
+  try {
+    await c.query("begin");
+    await c.query("set local role authenticated");
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: m.provider.user, role: "authenticated" })]);
+    expect((await c.query("select public.provider_order_action($1, 'accept', null) r", [o.id])).rows[0].r).toBeNull();
+    const rejecting = as(c2, m.provider.user, () => c2.query("select public.provider_order_action($1, 'reject', 'زحمة') r", [o.id]));
+    await new Promise((res) => setTimeout(res, 300));
+    await c.query("commit");
+    await expectError(rejecting, "BAD_TRANSITION");
+  } finally {
+    await c.query("rollback").catch(() => {});
+    await c2.end();
+  }
+  expect((await c.query("select status from public.service_orders where id = $1", [o.id])).rows[0].status).toBe("accepted");
+});
+
+test("a real booking token from another chalet cannot order this chalet's service", async () => {
+  const m = await premiumOwnerWithEnabledService(c);
+  const other = await premiumOwnerWithEnabledService(c);
+  const day = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+  const b = await insertBooking(c, other.prop, day(1), day(3));
+  await c.query("insert into public.booking_guests (booking_id, name, phone, guests_count) values ($1, 'خالد', $2, 2)", [b.id, phone()]);
+  const token = (await c.query("select tracking_token from public.bookings where id = $1", [b.id])).rows[0].tracking_token;
+  await expectError(as(c, null, () => c.query("select * from public.create_service_order_booking($1, $2, $3, 'cash', null)",
+    [token, m.serviceId, `${day(2)}T15:00:00+03:00`])), "SERVICE_UNAVAILABLE");
 });

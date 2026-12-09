@@ -4,6 +4,7 @@ import { ConciergeBell } from "lucide-react";
 import { loadPublicProperty } from "@/lib/booking/public.server";
 import { loadGuestServices } from "@/lib/orders/data.server";
 import { todayRiyadh, addDays } from "@/lib/calendar/month";
+import { ORDER_DAYS_AHEAD } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
 import { placeQrOrder, sendOrderOtp } from "./actions";
 
@@ -30,7 +31,7 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
           <p className="mt-1 text-sm text-muted">لا توجد خدمات يمكن طلبها لهذا الشاليه الآن.</p>
         </div>
       ) : (
-        <ServiceMenu services={services} mode="qr" today={today} dateMin={today} dateMax={addDays(today, 14)}
+        <ServiceMenu services={services} mode="qr" today={today} dateMin={today} dateMax={addDays(today, ORDER_DAYS_AHEAD)}
           place={placeQrOrder.bind(null, p.id)} sendOtp={sendOrderOtp} />
       )}
     </main>

@@ -18,3 +18,13 @@ test("the ETA deadline starts when the provider is on the way", () => {
   expect(etaDeadline({ on_the_way_at: "2027-03-03T09:00:00Z", eta_minutes: null })).toBeNull();
   expect(etaDeadline({ on_the_way_at: "2027-03-03T09:00:00Z", eta_minutes: 40 })?.toISOString()).toBe("2027-03-03T09:40:00.000Z");
 });
+
+test("orderWindow: the stay's dates, from today, never past what the database accepts (now + 14 days)", async () => {
+  const { orderWindow } = await import("@/lib/orders/time");
+  const today = "2027-03-03";
+  expect(orderWindow(today)).toEqual({ dateMin: "2027-03-03", dateMax: "2027-03-16" });
+  expect(orderWindow(today, "2027-03-05", "2027-03-07")).toEqual({ dateMin: "2027-03-05", dateMax: "2027-03-07" });
+  expect(orderWindow(today, "2027-03-01", "2027-03-04")).toEqual({ dateMin: "2027-03-03", dateMax: "2027-03-04" });
+  expect(orderWindow(today, "2027-03-10", "2027-03-30")).toEqual({ dateMin: "2027-03-10", dateMax: "2027-03-16" });
+  expect(orderWindow(today, "2027-03-24", "2027-03-26")).toBeNull();
+});

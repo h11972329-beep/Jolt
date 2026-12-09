@@ -11,3 +11,18 @@ test("stay range reads weekday, day and month, year once at the end", () => {
 test("phone masking keeps the prefix and the last four", () => {
   expect(maskPhone("0501234567")).toBe("050•••4567");
 });
+
+test("clock times read as Arabic 12-hour", async () => {
+  const { formatClock } = await import("@/lib/booking/stay");
+  expect(formatClock("16:00:00")).toBe("4:00 م");
+  expect(formatClock("08:30")).toBe("8:30 ص");
+});
+
+test("cancellation rules become sentences, most generous first", async () => {
+  const { policyLines } = await import("@/lib/booking/stay");
+  expect(policyLines([{ days_before: 3, refund_pct: 50 }, { days_before: 7, refund_pct: 100 }])).toEqual([
+    "استرداد 100% عند الإلغاء قبل 7 أيام أو أكثر من الوصول",
+    "استرداد 50% عند الإلغاء قبل 3 أيام أو أكثر من الوصول",
+  ]);
+  expect(policyLines(null)).toEqual([]);
+});

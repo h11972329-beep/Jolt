@@ -24,3 +24,19 @@ export function nightsLabel(n: number): string {
 export function maskPhone(phone: string): string {
   return phone.length >= 7 ? `${phone.slice(0, 3)}•••${phone.slice(-4)}` : phone;
 }
+
+const clock = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+/** "16:00" or "16:00:00" → «4:00 م». */
+export function formatClock(hhmm: string): string {
+  return clock.format(new Date(`1970-01-01T${hhmm.slice(0, 5)}:00Z`));
+}
+
+export type RefundRule = { days_before: number; refund_pct: number };
+/** Cancellation rules as sentences, most generous first. */
+export function policyLines(rules: RefundRule[] | null | undefined): string[] {
+  return [...(rules ?? [])]
+    .sort((a, b) => b.days_before - a.days_before)
+    .map((r) => r.refund_pct === 0
+      ? `لا استرداد عند الإلغاء قبل أقل من ${r.days_before === 0 ? "يوم" : `${r.days_before} أيام`} من الوصول`
+      : `استرداد ${r.refund_pct}% عند الإلغاء قبل ${r.days_before} ${r.days_before === 1 ? "يوم" : "أيام"} أو أكثر من الوصول`);
+}

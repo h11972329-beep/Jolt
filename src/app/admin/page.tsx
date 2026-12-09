@@ -1,4 +1,5 @@
-import { ClipboardList, Inbox, Store, UserCheck, Users } from "lucide-react";
+import Link from "next/link";
+import { ClipboardList, Inbox, Store, UserCheck, Users, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { StatCard } from "@/components/ui/stat-card";
@@ -48,7 +49,12 @@ export default async function AdminHome() {
   }));
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
+        <Link href="/admin/finance" className="inline-flex items-center gap-1.5 font-semibold text-jolt hover:underline">
+          <Wallet className="size-4" aria-hidden /> المالية
+        </Link>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="الملاك" value={String(owners)} icon={Users} />
         <StatCard label="مقدمو الخدمات" value={String(providers)} icon={Store} />

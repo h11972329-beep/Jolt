@@ -31,6 +31,9 @@ export function BookingPanel(props: PanelProps) {
   const [guest, setGuest] = useState({ name: "", phone: "", guests: "", notes: "", otp: "" });
   const [otp, otpAction, sendingOtp] = useActionState<OtpState, FormData>(sendOtpAction.bind(null, propertyId), { ok: false });
   const [req, reqAction, sending] = useActionState<RequestState, FormData>(submitRequestAction.bind(null, propertyId), { ok: false });
+  // The last code that did go out: a later failed resend shows its message but keeps the code field.
+  const [sent, setSent] = useState<OtpState | null>(null);
+  if (otp.ok && otp !== sent) setSent(otp);
 
   const ready = unit === "period" ? !!picked.checkIn && !!periodId : !!picked.checkIn && !!picked.checkOut;
   function ask(next: Picked, nextPeriod: string | null) {
@@ -113,9 +116,9 @@ export function BookingPanel(props: PanelProps) {
             <Textarea id="g-notes" name="notes" rows={2} maxLength={500} value={guest.notes} onChange={set("notes")} />
           </Field>
 
-          {otp.ok ? (
+          {sent ? (
             <>
-              <Field id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${otp.phone}`}>
+              <Field id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
                 <Input id="g-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
                   className="text-center tracking-[0.4em]" value={guest.otp} onChange={set("otp")} error={errors.otp} />
               </Field>
@@ -124,7 +127,7 @@ export function BookingPanel(props: PanelProps) {
                 هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه.
               </p>
               <Button type="submit" formAction={reqAction} loading={sending} className="w-full">أرسل طلب الحجز</Button>
-              <Resend sentAt={otp.sentAt ?? 0} formAction={otpAction} pending={sendingOtp} />
+              <Resend sentAt={sent.sentAt ?? 0} formAction={otpAction} pending={sendingOtp} />
             </>
           ) : (
             <Button type="submit" formAction={otpAction} loading={sendingOtp} className="w-full">أرسل رمز التحقق</Button>

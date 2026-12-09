@@ -71,3 +71,19 @@ test("the code field appears only after the code is sent; typed details survive 
   expect(screen.getByLabelText("الاسم")).toHaveValue("سارة");
   expect(screen.getByLabelText("رقم الجوال")).toHaveValue("0501234567");
 });
+
+test("a failed resend keeps the code field, so the code already received can still be typed", async () => {
+  sendOtpAction
+    .mockResolvedValueOnce({ ok: true, phone: "050•••4567", sentAt: Date.now() - 120000 })
+    .mockResolvedValueOnce({ ok: false, message: "طلبت رموزاً كثيرة، حاول بعد قليل" });
+  render(<BookingPanel {...base} />);
+  await pickTwoNights();
+  fireEvent.change(screen.getByLabelText("الاسم"), { target: { value: "سارة" } });
+  fireEvent.change(screen.getByLabelText("رقم الجوال"), { target: { value: "0501234567" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" })); });
+  const resend = await screen.findByRole("button", { name: "إعادة إرسال الرمز" }, { timeout: 3000 });
+  await act(async () => { fireEvent.click(resend); });
+  expect(await screen.findByText("طلبت رموزاً كثيرة، حاول بعد قليل")).toBeInTheDocument();
+  expect(screen.getByLabelText("رمز التحقق")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "أرسل طلب الحجز" })).toBeInTheDocument();
+});

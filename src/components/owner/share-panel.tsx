@@ -11,6 +11,8 @@ import type { ShareInfo } from "@/lib/owner/current-property.server";
 export function SharePanel({ base, info }: { base: string; info: ShareInfo }) {
   const link = bookingUrl(base, info.slug);
   const live = info.status === "active" && info.bookingsEnabled;
+  // The slug locks when the property is submitted; before that, printed codes could point at a dead link.
+  const draft = info.status === "draft";
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -24,7 +26,9 @@ export function SharePanel({ base, info }: { base: string; info: ShareInfo }) {
       {!live && (
         <p role="status" className="flex items-start gap-2 rounded-control bg-amber-50 px-4 py-3 text-sm text-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
-          الرابط يعمل بعد اعتماد الشاليه وتفعيل الحجوزات. يمكنك تجهيز الرموز وطباعتها من الآن.
+          {draft
+            ? "الرابط يعمل بعد اعتماد الشاليه وتفعيل الحجوزات، وقد يتغير ما دام الشاليه مسودة. أرسل الشاليه للمراجعة ليثبت الرابط ثم اطبع الرموز."
+            : "الرابط يعمل بعد اعتماد الشاليه وتفعيل الحجوزات. الرابط ثابت، ويمكنك تجهيز الرموز وطباعتها من الآن."}
         </p>
       )}
       <section aria-labelledby="link-h" className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -42,19 +46,19 @@ export function SharePanel({ base, info }: { base: string; info: ShareInfo }) {
         </div>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
-        <QrBlock kind="booking" title="رمز الحجز" hint="للمطبوعات واللوحات وحسابات التواصل." url={link} name={info.name} slug={info.slug}
+        <QrBlock kind="booking" title="رمز الحجز" hint="للمطبوعات واللوحات وحسابات التواصل." url={link} name={info.name} slug={info.slug} draft={draft}
           card={{ heading: "احجز إقامتك مباشرة", subtitle: "امسح الرمز بكاميرا الجوال" }} />
         <QrBlock kind="services" title="رمز الخدمات داخل الشاليه" hint="اطبعه وضعه داخل الشاليه ليطلب ضيوفك الخدمات الإضافية."
-          url={servicesUrl(base, info.slug)} name={info.name} slug={info.slug} disabled={!info.marketplace}
+          url={servicesUrl(base, info.slug)} name={info.name} slug={info.slug} disabled={!info.marketplace} draft={draft}
           card={{ heading: "خدمات إضافية لإقامتك", subtitle: "امسح الرمز لطلب الخدمات أثناء إقامتك" }} />
       </div>
     </div>
   );
 }
 
-function QrBlock({ kind, title, hint, url, name, slug, card, disabled = false }: {
+function QrBlock({ kind, title, hint, url, name, slug, card, disabled = false, draft = false }: {
   kind: "booking" | "services"; title: string; hint: string; url: string; name: string; slug: string;
-  card: { heading: string; subtitle: string }; disabled?: boolean;
+  card: { heading: string; subtitle: string }; disabled?: boolean; draft?: boolean;
 }) {
   const [src, setSrc] = useState<string>();
   const [busy, setBusy] = useState<"png" | "pdf" | null>(null);
@@ -89,6 +93,8 @@ function QrBlock({ kind, title, hint, url, name, slug, card, disabled = false }:
       </div>
       {disabled ? (
         <p className="mt-4 text-center text-sm text-muted">رمز الخدمات متاح في خطة بريميوم التي تشمل سوق الخدمات والعمولات.</p>
+      ) : draft ? (
+        <p className="mt-4 text-center text-sm text-muted">أرسل الشاليه للمراجعة أولاً ليثبت الرابط، ثم حمّل الرمز للطباعة.</p>
       ) : (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button type="button" variant="outline" size="sm" loading={busy === "png"} onClick={() => save("png")}><ImageDown aria-hidden /> تحميل PNG</Button>

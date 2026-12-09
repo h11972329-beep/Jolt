@@ -155,3 +155,37 @@ test("another owner's property is untouched by every RPC", async () => {
   const rows = await as(c, b, () => c.query("select * from public.price_calendar($1, '2027-05-01', '2027-05-02')", [id]));
   expect(rows.rowCount).toBe(0);
 });
+
+test("booked means the stay overlaps the night: period bookings and a later check-in change still count", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const id = await completeProperty(c, owner);
+  await c.query(
+    `insert into public.bookings (property_id, stay, nights, subtotal, total, status)
+     values ($1, tstzrange(('2027-05-10'::date + time '08:00') at time zone 'Asia/Riyadh',
+                           ('2027-05-10'::date + time '14:00') at time zone 'Asia/Riyadh', '[)'), 1, 1000, 1000, 'confirmed')`, [id]);
+  await c.query("update public.properties set booking_unit = 'period' where id = $1", [id]);
+  expect((await cal(owner, id, "2027-05-10", "2027-05-11"))["2027-05-10"].booked).toBe(true);
+  await expectError(as(c, owner, () => c.query("select public.set_closed_days($1, '{2027-05-10}', true)", [id])), "DAY_BOOKED");
+  await c.query("update public.properties set booking_unit = 'night' where id = $1", [id]);
+  await insertBooking(c, id, "2027-05-20", "2027-05-22");
+  await c.query("update public.properties set check_in_time = '14:00' where id = $1", [id]);
+  const d = await cal(owner, id, "2027-05-19", "2027-05-22");
+  expect(d["2027-05-19"].booked).toBe(false);
+  expect([d["2027-05-20"].booked, d["2027-05-21"].booked, d["2027-05-22"].booked]).toEqual([true, true, false]);
+});
+
+test("a submitted property cannot lose its base price or periods by direct table writes", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const id = await completeProperty(c, owner);
+  const delBase = () => as(c, owner, () => c.query("delete from public.pricing_rules where property_id = $1 and kind = 'base'", [id]));
+  await c.query("update public.properties set status = 'pending_review' where id = $1", [id]);
+  await expectError(delBase(), "INCOMPLETE_PRICING");
+  await expectError(as(c, owner, () => c.query("update public.properties set booking_unit = 'period' where id = $1", [id])), "INCOMPLETE_PRICING");
+  await as(c, owner, () => c.query("select public.save_property_pricing($1, 'period', null, null, $2::jsonb)",
+    [id, JSON.stringify([{ name: "صباحية", start: "08:00", end: "16:00", price: 40000 }])]));
+  await expectError(as(c, owner, () => c.query("delete from public.property_periods where property_id = $1", [id])), "INCOMPLETE_PRICING");
+  await as(c, owner, () => c.query("select public.save_property_pricing($1, 'night', 90000, null, '[]'::jsonb)", [id]));
+  await c.query("update public.properties set status = 'draft' where id = $1", [id]);
+  await delBase();
+  await c.query("delete from public.properties where id = $1", [id]);
+});

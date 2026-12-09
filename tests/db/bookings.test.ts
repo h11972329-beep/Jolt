@@ -13,7 +13,7 @@ afterAll(async () => {
   await c?.end();
 });
 
-let phoneSeq = 10000000;
+let phoneSeq = 10000000 + (Date.now() % 80000000);
 const newPhone = () => `05${String(phoneSeq++).padStart(8, "0")}`;
 
 /** An active, bookable property (status and bookings_enabled are admin-only, so set them as superuser). */

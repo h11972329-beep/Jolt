@@ -8,7 +8,7 @@
 
 -- 1. Owners: only status and note may change, and only along the allowed moves. DEFINER functions (current_user is
 --    the function owner) are trusted, like the service role.
-create or replace function public.guard_booking_owner_fields() returns trigger language plpgsql as $$
+create or replace function public.guard_booking_owner_fields() returns trigger language plpgsql set search_path = public as $$
 begin
   if public.is_trusted_caller() or current_user not in ('anon', 'authenticated') then
     return new;

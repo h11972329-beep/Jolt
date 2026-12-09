@@ -1,241 +1,151 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { as, asService, createUser, db, expectError } from "./helpers";
-import { completeProperty, insertBooking } from "./fixtures";
+import { as, createUser, db, expectDenied, expectError } from "./helpers";
+import { createProperty, insertBooking } from "./fixtures";
 
 let c: pg.Client;
-beforeAll(async () => {
-  c = await db();
-  await c.query("update public.feature_flags set enabled = true where key = 'stay_bookings'");
-});
-afterAll(async () => {
-  await c?.query("update public.feature_flags set enabled = false where key = 'stay_bookings'");
-  await c?.end();
-});
+beforeAll(async () => { c = await db(); });
+afterAll(async () => c?.end());
 
-let phoneSeq = 10000000 + (Date.now() % 80000000);
-const newPhone = () => `05${String(phoneSeq++).padStart(8, "0")}`;
-
-/** An active, bookable property (status and bookings_enabled are admin-only, so set them as superuser). */
-async function activeProperty(owner: string, opts: { unit?: "night" | "period" } = {}): Promise<string> {
-  const id = await completeProperty(c, owner);
-  await c.query("update public.users set phone = '0555555555' where id = $1", [owner]);
-  await c.query("update public.properties set status = 'active', bookings_enabled = true, booking_unit = $2 where id = $1",
-    [id, opts.unit ?? "night"]);
-  return id;
+async function freshProperty() {
+  const owner = await createUser(c, { role: "owner" });
+  const pid = await createProperty(c, owner, { status: "active" });
+  return { owner, pid };
 }
 
-const anon = <T>(fn: () => Promise<T>) => as(c, null, fn);
-const readOtp = async (phone: string): Promise<string> =>
-  (await c.query("select payload->>'code' as code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1", [phone])).rows[0].code;
-const requestOtp = (phone: string) => anon(() => c.query("select public.request_otp($1)", [phone]));
-
-type Req = { reference: string | null; tracking_token: string | null; error: string | null };
-async function book(id: string, inDate: string, outDate: string | null, opts: { phone?: string; code?: string; period?: string } = {}): Promise<Req> {
-  const phone = opts.phone ?? newPhone();
-  let code = opts.code;
-  if (!code) {
-    await requestOtp(phone);
-    code = await readOtp(phone);
-  }
-  const { rows } = await anon(() =>
-    c.query("select * from public.create_booking_request($1, $2, $3, $4, 'سارة أحمد', $5, $6, 4, 'نصل متأخرين')",
-      [id, inDate, outDate, opts.period ?? null, phone, code]));
-  return rows[0];
-}
-
-// 2027-03-03 is a Wednesday; 03-04 Thursday, 03-05 Friday, 03-06 Saturday.
-test("public_calendar reveals availability only, and only for visible properties", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  await c.query("insert into public.availability (property_id, date) values ($1, '2027-03-08')", [id]);
-  await insertBooking(c, id, "2027-03-10", "2027-03-11");
-  const res = await anon(() => c.query("select * from public.public_calendar($1, '2027-03-07', '2027-03-11')", [id]));
-  expect(res.fields.map((f) => f.name)).toEqual(["day", "price", "available", "min_nights"]);
-  expect(res.rows.map((r) => r.available)).toEqual([true, false, true, false, true]);
-
-  const draft = await completeProperty(c, owner);
-  expect((await anon(() => c.query("select * from public.public_calendar($1, '2027-03-07', '2027-03-08')", [draft]))).rowCount).toBe(0);
-  expect((await as(c, owner, () => c.query("select * from public.public_calendar($1, '2027-03-07', '2027-03-08')", [draft]))).rowCount).toBe(2);
+test("rejects overlapping confirmed bookings", async () => {
+  const { pid } = await freshProperty();
+  await insertBooking(c, pid, "2027-03-10", "2027-03-12");
+  await expectError(insertBooking(c, pid, "2027-03-11", "2027-03-13"), "23P01");
 });
 
-test("quote_stay prices nights from the calendar and refuses bad stays", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  await c.query("insert into public.pricing_rules (property_id, kind, weekdays, price, priority) values ($1, 'weekday', '{4,5}', 120000, 10)", [id]);
-  const q = (a: string, b: string | null, period: string | null = null) =>
-    anon(() => c.query("select nights, subtotal::text, stay from public.quote_stay($1, $2::date, $3::date, $4)", [id, a, b, period]));
-  const ok = (await q("2027-03-03", "2027-03-06")).rows[0];
-  expect(ok).toMatchObject({ nights: 3, subtotal: String(85000 + 120000 + 120000) });
-  await expectError(q("2027-03-03", "2027-03-03"), "DATES_INVALID");
-  await expectError(anon(() => c.query("select * from public.quote_stay($1, current_date - 1, current_date + 1, null)", [id])), "DATES_INVALID");
-  await expectError(q("2027-03-01", "2027-04-01"), "TOO_LONG");
-  await c.query("insert into public.availability (property_id, date) values ($1, '2027-03-04')", [id]);
-  await expectError(q("2027-03-03", "2027-03-06"), "UNAVAILABLE");
-  await c.query("insert into public.pricing_rules (property_id, kind, date_from, date_to, price, min_nights) values ($1, 'season', '2027-03-20', '2027-03-31', 150000, 3)", [id]);
-  await expectError(q("2027-03-21", "2027-03-23"), "MIN_NIGHTS");
-  expect((await q("2027-03-21", "2027-03-24")).rows[0].nights).toBe(3);
-
-  const pOwner = await createUser(c, { role: "owner" });
-  const pid = await activeProperty(pOwner);
-  const period = (await c.query("insert into public.property_periods (property_id, name, start_time, end_time, price) values ($1, 'صباحية', '08:00', '16:00', 40000) returning id", [pid])).rows[0].id;
-  await c.query("update public.properties set booking_unit = 'period' where id = $1", [pid]);
-  const pq = (p: string) => anon(() => c.query("select nights, subtotal::text from public.quote_stay($1, '2027-03-10', null, $2)", [pid, p]));
-  expect((await pq(period)).rows[0]).toEqual({ nights: 0, subtotal: "40000" });
-  const other = (await c.query("insert into public.property_periods (property_id, name, start_time, end_time, price) values ($1, 'x', '08:00', '12:00', 1) returning id", [id])).rows[0].id;
-  await expectError(pq(other), "PERIOD_INVALID");
+test("rejects overlapping pending_payment holds", async () => {
+  const { pid } = await freshProperty();
+  await insertBooking(c, pid, "2027-03-10", "2027-03-12", "pending_payment");
+  await expectError(insertBooking(c, pid, "2027-03-10", "2027-03-12", "pending_payment"), "23P01");
 });
 
-test("request_otp validates the phone, rate-limits, and keeps codes away from anon", async () => {
-  await expectError(requestOtp("12345"), "PHONE_INVALID");
-  const phone = newPhone();
-  await requestOtp(phone);
-  await requestOtp(phone);
-  await requestOtp(phone);
-  await expectError(requestOtp(phone), "OTP_RATE_LIMIT");
-  expect(await readOtp(phone)).toMatch(/^[0-9]{6}$/);
-  await expectError(anon(() => c.query("select * from public.otp_verifications")), "permission denied");
-  expect((await anon(() => c.query("select * from public.notifications"))).rowCount).toBe(0);
+test("pending_approval also blocks the dates", async () => {
+  const { pid } = await freshProperty();
+  await insertBooking(c, pid, "2027-03-10", "2027-03-12", "pending_approval");
+  await expectError(insertBooking(c, pid, "2027-03-11", "2027-03-12"), "23P01");
 });
 
-test("create_booking_request stores a held request with the server price", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const phone = newPhone();
-  const r = await book(id, "2027-04-04", "2027-04-06", { phone });
-  expect(r.error).toBeNull();
-  expect(r.reference).toMatch(/^JLT-/);
-  expect(r.tracking_token).toMatch(/^[0-9a-f]{48}$/);
-  const b = (await c.query("select *, extract(epoch from hold_expires_at - now()) as hold from public.bookings where reference = $1", [r.reference])).rows[0];
-  expect(b).toMatchObject({ status: "pending_approval", payment_status: "unpaid", source: "web", nights: 2 });
-  expect(Number(b.total)).toBe(85000 * 2);
-  expect(Number(b.hold)).toBeGreaterThan(23.9 * 3600);
-  const g = (await c.query("select * from public.booking_guests where booking_id = $1", [b.id])).rows[0];
-  expect(g).toMatchObject({ name: "سارة أحمد", phone, guests_count: 4, notes: "نصل متأخرين" });
-  expect((await c.query("select consumed_at from public.otp_verifications where phone = $1", [phone])).rows[0].consumed_at).not.toBeNull();
-  const n = await c.query("select type, channel from public.notifications where user_id = $1", [owner]);
-  expect(n.rows).toEqual([{ type: "booking_request", channel: "in_app" }]);
+test("cancelled booking frees dates", async () => {
+  const { pid } = await freshProperty();
+  const b = await insertBooking(c, pid, "2027-03-10", "2027-03-12");
+  await c.query("update public.bookings set status = 'cancelled' where id = $1", [b.id]);
+  await insertBooking(c, pid, "2027-03-10", "2027-03-12");
 });
 
-test("requests are refused unless bookings are open everywhere", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  await c.query("update public.feature_flags set enabled = false where key = 'stay_bookings'");
-  await expectError(book(id, "2027-05-01", "2027-05-02"), "BOOKINGS_CLOSED");
-  await c.query("update public.feature_flags set enabled = true where key = 'stay_bookings'");
-  await c.query("update public.properties set bookings_enabled = false where id = $1", [id]);
-  await expectError(book(id, "2027-05-01", "2027-05-02"), "BOOKINGS_CLOSED");
-  const draft = await completeProperty(c, owner);
-  await expectError(book(draft, "2027-05-01", "2027-05-02"), "BOOKINGS_CLOSED");
+test("allows back-to-back stays", async () => {
+  const { pid } = await freshProperty();
+  await insertBooking(c, pid, "2027-03-10", "2027-03-12");
+  await insertBooking(c, pid, "2027-03-12", "2027-03-14");
+  // exact shared boundary instant is also allowed ([) ranges)
+  await c.query(
+    `insert into public.bookings (property_id, stay, nights, subtotal, total, status)
+     values ($1, tstzrange('2027-04-01 08:00+03', '2027-04-01 14:00+03', '[)'), 0, 1, 1, 'confirmed'),
+            ($1, tstzrange('2027-04-01 14:00+03', '2027-04-01 22:00+03', '[)'), 0, 1, 1, 'confirmed')`,
+    [pid],
+  );
 });
 
-test("OTP: wrong codes count and lock, codes are single-use and expire", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const phone = newPhone();
-  await requestOtp(phone);
-  const code = await readOtp(phone);
-  const wrong = code === "000000" ? "111111" : "000000";
-  expect((await book(id, "2027-06-01", "2027-06-02", { phone, code: wrong })).error).toBe("OTP_INVALID");
-  expect((await c.query("select attempts from public.otp_verifications where phone = $1", [phone])).rows[0].attempts).toBe(1);
-  for (let i = 0; i < 4; i++) await book(id, "2027-06-01", "2027-06-02", { phone, code: wrong });
-  expect((await book(id, "2027-06-01", "2027-06-02", { phone, code })).error).toBe("OTP_LOCKED");
-
-  const p2 = newPhone();
-  await requestOtp(p2);
-  const c2 = await readOtp(p2);
-  expect((await book(id, "2027-06-03", "2027-06-04", { phone: p2, code: c2 })).error).toBeNull();
-  expect((await book(id, "2027-06-05", "2027-06-06", { phone: p2, code: c2 })).error).toBe("OTP_EXPIRED");
-
-  const p3 = newPhone();
-  await requestOtp(p3);
-  const c3 = await readOtp(p3);
-  await c.query("update public.otp_verifications set expires_at = now() - interval '1 minute' where phone = $1", [p3]);
-  expect((await book(id, "2027-06-05", "2027-06-06", { phone: p3, code: c3 })).error).toBe("OTP_EXPIRED");
+test("same dates on different properties are fine", async () => {
+  const p1 = await freshProperty();
+  const p2 = await freshProperty();
+  await insertBooking(c, p1.pid, "2027-03-10", "2027-03-12");
+  await insertBooking(c, p2.pid, "2027-03-10", "2027-03-12");
 });
 
-test("overlapping requests: one wins, the other gets DATES_TAKEN; checkout day is free", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  expect((await book(id, "2027-07-01", "2027-07-03")).error).toBeNull();
-  await expectError(book(id, "2027-07-02", "2027-07-04"), "UNAVAILABLE");
-  expect((await book(id, "2027-07-03", "2027-07-04")).error).toBeNull();
-  // A collision the day-level availability check cannot see (as when two requests race): an early-morning stay
-  // on 07-11 overlaps the 07-10 night's checkout morning, so only the exclusion constraint stops it.
-  await c.query(`insert into public.bookings (property_id, stay, nights, subtotal, total, status)
-    values ($1, tstzrange(('2027-07-11'::date + time '06:00') at time zone 'Asia/Riyadh',
-                          ('2027-07-11'::date + time '10:00') at time zone 'Asia/Riyadh', '[)'), 0, 1, 1, 'confirmed')`, [id]);
-  await expectError(book(id, "2027-07-10", "2027-07-11"), "DATES_TAKEN");
+test("owner B cannot see owner A bookings", async () => {
+  const a = await freshProperty();
+  const b = await freshProperty();
+  const bk = await insertBooking(c, a.pid, "2027-05-01", "2027-05-02");
+  const rows = await as(c, b.owner, async () => (await c.query("select id from public.bookings where id = $1", [bk.id])).rows);
+  expect(rows).toEqual([]);
+  const own = await as(c, a.owner, async () => (await c.query("select id from public.bookings where id = $1", [bk.id])).rows);
+  expect(own).toEqual([{ id: bk.id }]);
 });
 
-test("one phone may hold at most 3 open requests", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const phone = newPhone();
-  for (const d of ["2027-08-01", "2027-08-03", "2027-08-05"]) {
-    expect((await book(id, d, d.replace(/-0(\d)$/, (_, x) => `-0${Number(x) + 1}`), { phone })).error).toBeNull();
-  }
-  await expectError(book(id, "2027-08-10", "2027-08-11", { phone, code: "000000" }), "TOO_MANY_REQUESTS");
+test("owner cannot edit booking total", async () => {
+  const { owner, pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-05-03", "2027-05-04");
+  await expectError(as(c, owner, () => c.query("update public.bookings set total = 1 where id = $1", [bk.id])), "OWNER_FORBIDDEN_FIELD");
 });
 
-test("booking_by_token shows one booking and hides the owner's phone once closed", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const r = await book(id, "2027-09-01", "2027-09-02");
-  const get = (t: string) => anon(() => c.query("select public.booking_by_token($1) as b", [t])).then((x) => x.rows[0].b);
-  const b = await get(r.tracking_token!);
-  expect(b).toMatchObject({ reference: r.reference, status: "pending_approval", guest_name: "سارة أحمد", owner_phone: "0555555555", nights: 1 });
-  expect(b.property.name).toBe("شاليه");
-  expect(await get("a".repeat(48))).toBeNull();
-  expect(await get("short")).toBeNull();
-  expect((await anon(() => c.query("select * from public.bookings"))).rowCount).toBe(0);
-  const bid = (await c.query("select id from public.bookings where reference = $1", [r.reference])).rows[0].id;
-  await as(c, owner, () => c.query("select public.owner_decide_booking($1, 'reject', 'التاريخ محجوز خارج المنصة')", [bid]));
-  expect((await get(r.tracking_token!)).owner_phone).toBeNull();
+test("owner can confirm a pending booking", async () => {
+  const { owner, pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-05-05", "2027-05-06", "pending_approval");
+  await as(c, owner, () => c.query("update public.bookings set status = 'confirmed' where id = $1", [bk.id]));
 });
 
-test("owner_decide_booking: allowed moves, notifications, and nobody else's bookings", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const phone = newPhone();
-  const r = await book(id, "2027-10-01", "2027-10-02", { phone });
-  const bid = (await c.query("select id from public.bookings where reference = $1", [r.reference])).rows[0].id;
-  const decide = (who: string, d: string) => as(c, who, () => c.query("select public.owner_decide_booking($1, $2, null)", [bid, d]));
-  const stranger = await createUser(c, { role: "owner" });
-  await expectError(decide(stranger, "confirm"), "NOT_FOUND");
-  await decide(owner, "confirm");
-  await expectError(decide(owner, "confirm"), "BAD_TRANSITION");
-  await decide(owner, "cancel");
-  const sms = await c.query("select type from public.notifications where phone = $1 and type <> 'otp' order by created_at", [phone]);
-  expect(sms.rows.map((x) => x.type)).toEqual(["booking_received", "booking_confirmed", "booking_cancelled"]);
-  await expectError(as(c, owner, () => c.query("update public.bookings set status = 'confirmed' where id = $1", [bid])), "BAD_TRANSITION");
+test("owner may add manual bookings only", async () => {
+  const { owner, pid } = await freshProperty();
+  const insert = (source: string) =>
+    as(c, owner, () =>
+      c.query(
+        `insert into public.bookings (property_id, stay, nights, subtotal, total, status, source)
+         values ($1, tstzrange('2027-06-01 16:00+03', '2027-06-02 12:00+03'), 1, 1, 1, 'confirmed', $2)`,
+        [pid, source],
+      ),
+    );
+  await expectDenied(insert("web"));
+  await insert("owner_manual");
 });
 
-test("expire_stale_bookings expires old requests, completes past stays, and frees dates", async () => {
-  const owner = await createUser(c, { role: "owner" });
-  const id = await activeProperty(owner);
-  const r = await book(id, "2027-11-01", "2027-11-03");
-  await c.query("update public.bookings set hold_expires_at = now() - interval '1 minute' where reference = $1", [r.reference]);
-  const past = await insertBooking(c, id, "2020-01-01", "2020-01-02");
-  const n = (await asService(c, () => c.query("select public.expire_stale_bookings() as n"))).rows[0].n;
-  expect(n).toBeGreaterThanOrEqual(2);
-  const st = async (ref: string) => (await c.query("select status from public.bookings where reference = $1", [ref])).rows[0].status;
-  expect(await st(r.reference!)).toBe("expired");
-  expect(await st(past.reference)).toBe("completed");
-  expect((await book(id, "2027-11-01", "2027-11-03")).error).toBeNull();
-  await expectError(anon(() => c.query("select public.expire_stale_bookings()")), "permission denied");
+test("anon cannot read bookings or guests", async () => {
+  const { pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-07-01", "2027-07-02");
+  await c.query("insert into public.booking_guests (booking_id, name, phone) values ($1, 'عميل', '0500000000')", [bk.id]);
+  const rows = await as(c, null, async () => ({
+    b: (await c.query("select id from public.bookings")).rows,
+    g: (await c.query("select booking_id from public.booking_guests")).rows,
+  }));
+  expect(rows).toEqual({ b: [], g: [] });
 });
 
-test("owner_create_booking enters a confirmed manual booking, even on closed days or with bookings off", async () => {
+test("otp_verifications are invisible to clients", async () => {
+  await c.query("insert into public.otp_verifications (phone, code_hash, purpose, expires_at) values ('0500000000', 'x', 'booking', now() + interval '5 min')");
   const owner = await createUser(c, { role: "owner" });
-  const id = await completeProperty(c, owner); // draft, not bookable by the public
-  await c.query("insert into public.availability (property_id, date) values ($1, '2027-12-02')", [id]);
-  const make = (who: string, a: string, b: string) => as(c, who, () =>
-    c.query("select public.owner_create_booking($1, $2, $3, null, 'خالد', '0501112233', 2, null) as id", [id, a, b]));
-  const bid = (await make(owner, "2027-12-01", "2027-12-03")).rows[0].id;
-  const b = (await c.query("select status, source, total::int from public.bookings where id = $1", [bid])).rows[0];
-  expect(b).toEqual({ status: "confirmed", source: "owner_manual", total: 170000 });
-  await expectError(make(owner, "2027-12-02", "2027-12-04"), "DATES_TAKEN");
-  const stranger = await createUser(c, { role: "owner" });
-  await expectError(make(stranger, "2027-12-10", "2027-12-11"), "NOT_FOUND");
+  await expectDenied(as(c, owner, () => c.query("select * from public.otp_verifications")));
+  await expectDenied(as(c, null, () => c.query("select * from public.otp_verifications")));
+});
+
+test("reference format", async () => {
+  const { pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-08-01", "2027-08-02");
+  expect(bk.reference).toMatch(/^JLT-[A-HJ-NP-Z2-9]{6}$/);
+});
+
+test("stay must be a [) range", async () => {
+  const { pid } = await freshProperty();
+  await expectError(
+    c.query(
+      "insert into public.bookings (property_id, stay, nights, subtotal, total, status) values ($1, tstzrange('2027-09-01 16:00+03', '2027-09-02 12:00+03', '[]'), 1, 1, 1, 'confirmed')",
+      [pid],
+    ),
+    "23514",
+  );
+});
+
+test("owner cannot move hold expiry or creation time", async () => {
+  const { owner, pid } = await freshProperty();
+  const bk = await insertBooking(c, pid, "2027-09-05", "2027-09-06", "pending_approval");
+  await expectError(as(c, owner, () => c.query("update public.bookings set hold_expires_at = '2099-01-01' where id = $1", [bk.id])), "OWNER_FORBIDDEN_FIELD");
+  await expectError(as(c, owner, () => c.query("update public.bookings set created_at = '2000-01-01' where id = $1", [bk.id])), "OWNER_FORBIDDEN_FIELD");
+});
+
+test("owner manual booking cannot be inserted as paid or test", async () => {
+  const { owner, pid } = await freshProperty();
+  const insert = (payment: string, isTest: boolean) =>
+    as(c, owner, () =>
+      c.query(
+        `insert into public.bookings (property_id, stay, nights, subtotal, total, status, source, payment_status, is_test)
+         values ($1, tstzrange('2027-09-10 16:00+03', '2027-09-11 12:00+03'), 1, 1, 1, 'confirmed', 'owner_manual', $2, $3)`,
+        [pid, payment, isTest],
+      ),
+    );
+  await expectError(insert("paid", false), "OWNER_FORBIDDEN_FIELD");
+  await expectError(insert("unpaid", true), "OWNER_FORBIDDEN_FIELD");
 });

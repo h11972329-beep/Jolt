@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, CheckCircle2, Coins, Gauge, HandCoins, Home, Plus, ShoppingBag, Wallet } from "lucide-react";
+import { BellRing, CalendarCheck, CalendarClock, CheckCircle2, Coins, Gauge, HandCoins, Home, Plus, ShoppingBag, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { listOwnerProperties } from "@/lib/onboarding/data.server";
 import { ownerStats } from "@/lib/owner/stats.server";
+import { countOpenRequests } from "@/lib/owner/bookings.server";
 import { formatSAR } from "@/lib/money";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,13 +26,20 @@ export default async function OwnerHome() {
     );
   }
 
-  const s = await ownerStats();
+  const [s, open] = await Promise.all([ownerStats(), countOpenRequests()]);
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
         <Link href="/owner/onboarding/new" className={buttonVariants({ variant: "outline" })}><Plus aria-hidden /> إضافة شاليه</Link>
       </div>
+
+      {open > 0 && (
+        <Link href="/owner/bookings?f=open" className="flex items-center gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 font-semibold text-ink hover:border-amber-300">
+          <BellRing className="size-5 text-amber-600" aria-hidden /> طلبات بانتظار ردك ({open})
+          <span className="ms-auto text-sm font-normal text-muted">ردّ خلال 24 ساعة</span>
+        </Link>
+      )}
 
       <section aria-labelledby="props-h" className="space-y-3">
         <h2 id="props-h" className="text-lg font-bold text-ink">شاليهاتي</h2>
@@ -63,6 +71,7 @@ export default async function OwnerHome() {
                 {p.status !== "draft" && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-jolt">
                     <Link href={`/owner/property?p=${p.id}`} className="hover:underline">تعديل البيانات</Link>
+                    <Link href={`/owner/bookings?p=${p.id}`} className="hover:underline">الحجوزات</Link>
                     <Link href={`/owner/calendar?p=${p.id}`} className="hover:underline">التقويم والأسعار</Link>
                     <Link href={`/owner/photos?p=${p.id}`} className="hover:underline">الصور</Link>
                     <Link href={`/owner/share?p=${p.id}`} className="hover:underline">المشاركة و QR</Link>

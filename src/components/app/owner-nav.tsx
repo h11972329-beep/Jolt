@@ -13,12 +13,12 @@ const ITEMS: Item[] = [
   { label: "الصور", icon: Images, href: "/owner/photos", perProperty: true },
   { label: "المشاركة", icon: Share2, href: "/owner/share", perProperty: true },
   { label: "إضافة شاليه", icon: PlusCircle, href: "/owner/onboarding/new" },
-  { label: "الحجوزات", icon: Ticket },
+  { label: "الحجوزات", icon: Ticket, href: "/owner/bookings", perProperty: true },
   { label: "الأرباح", icon: Wallet },
   { label: "الإعدادات", icon: Settings },
 ];
 
-const MOBILE = ["الرئيسية", "التقويم", "الصور", "المشاركة"];
+const MOBILE = ["الرئيسية", "الحجوزات", "التقويم", "المشاركة"];
 
 const isActive = (path: string, href: string) => path === href;
 

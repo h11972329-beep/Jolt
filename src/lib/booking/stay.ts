@@ -40,3 +40,15 @@ export function policyLines(rules: RefundRule[] | null | undefined): string[] {
       ? `لا استرداد عند الإلغاء قبل أقل من ${r.days_before === 0 ? "يوم" : `${r.days_before} أيام`} من الوصول`
       : `استرداد ${r.refund_pct}% عند الإلغاء قبل ${r.days_before} ${r.days_before === 1 ? "يوم" : "أيام"} أو أكثر من الوصول`);
 }
+
+const local = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function toLocal(ts: string): string {
+  const iso = ts.trim().replace(/^"|"$/g, "").replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");
+  const p = Object.fromEntries(local.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** A Postgres tstzrange («["a","b")») → Riyadh-local "YYYY-MM-DDTHH:mm" check-in and checkout. */
+export function parseStay(range: string): { checkIn: string; checkOut: string } {
+  const [a, b] = range.slice(1, -1).split(",");
+  return { checkIn: toLocal(a), checkOut: toLocal(b) };
+}

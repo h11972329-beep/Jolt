@@ -26,3 +26,9 @@ test("cancellation rules become sentences, most generous first", async () => {
   ]);
   expect(policyLines(null)).toEqual([]);
 });
+
+test("a Postgres stay range becomes Riyadh-local check-in/out", async () => {
+  const { parseStay } = await import("@/lib/booking/stay");
+  expect(parseStay('["2027-03-03 13:00:00+00","2027-03-05 09:00:00+00")')).toEqual({ checkIn: "2027-03-03T16:00", checkOut: "2027-03-05T12:00" });
+  expect(parseStay("[2027-03-03T13:00:00+00:00,2027-03-05T09:00:00+00:00)")).toEqual({ checkIn: "2027-03-03T16:00", checkOut: "2027-03-05T12:00" });
+});

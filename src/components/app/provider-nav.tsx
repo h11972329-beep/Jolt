@@ -8,7 +8,7 @@ const ITEMS: { label: string; icon: NavItem["icon"]; href?: string; prefix?: str
   { label: "الخدمات", icon: Sparkles, href: "/provider/services", prefix: "/provider/services" },
   { label: "الإعداد", icon: ListChecks, href: "/provider/onboarding/business", prefix: "/provider/onboarding" },
   { label: "الطلبات", icon: ClipboardList, href: "/provider/orders", prefix: "/provider/orders" },
-  { label: "الأرباح", icon: Wallet },
+  { label: "الأرباح", icon: Wallet, href: "/provider/earnings", prefix: "/provider/earnings" },
   { label: "الإعدادات", icon: Settings, href: "/provider/settings" },
 ];
 const MOBILE = ["الرئيسية", "الخدمات", "الطلبات", "الإعدادات"];

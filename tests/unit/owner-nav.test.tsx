@@ -16,6 +16,7 @@ test("management links keep the property being worked on; home and add-property 
   }
   expect(hrefs("الرئيسية").every((h) => h === "/owner")).toBe(true);
   expect(hrefs("إضافة شاليه")).toEqual(["/owner/onboarding/new"]);
+  expect(hrefs("الأرباح")).toEqual(["/owner/earnings"]);
   expect(screen.getAllByRole("link", { name: "التقويم" })[0].getAttribute("aria-current")).toBe("page");
 });
 

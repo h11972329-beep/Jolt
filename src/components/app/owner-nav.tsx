@@ -14,7 +14,7 @@ const ITEMS: Item[] = [
   { label: "الخدمات", icon: Sparkles, href: "/owner/services", perProperty: true },
   { label: "إضافة شاليه", icon: PlusCircle, href: "/owner/onboarding/new" },
   { label: "الحجوزات", icon: Ticket, href: "/owner/bookings", perProperty: true },
-  { label: "الأرباح", icon: Wallet },
+  { label: "الأرباح", icon: Wallet, href: "/owner/earnings" },
   { label: "الإعدادات", icon: Settings },
 ];
 

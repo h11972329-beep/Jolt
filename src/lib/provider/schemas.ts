@@ -86,3 +86,4 @@ export function parseAvailability(raw: Record<string, unknown>): Parsed<"weekday
   if (!TIME.test(end) || end <= start) return { ok: false, errors: { end: "وقت النهاية بعد وقت البداية" } };
   return { ok: true, data: { weekdays, start, end } };
 }
+export const MAX_SERVICE_PHOTOS = 10;

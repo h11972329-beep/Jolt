@@ -12,8 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { FieldError } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/onboarding/steps";
-import { uploadPhotos } from "@/components/owner/photo-uploader";
-import { removeImage, setCover } from "@/app/owner/onboarding/actions";
+import { propertyPhotos, uploadPhotos } from "@/components/owner/photo-uploader";
+import { registerImage, removeImage, setCover } from "@/app/owner/onboarding/actions";
 import { reorderImages, updateCaption } from "@/app/owner/(manage)/actions";
 
 export type BoardImage = { id: string; url: string; isCover: boolean; caption: string | null };
@@ -66,7 +66,7 @@ export function PhotoBoard({ propertyId, images, submitted }: { propertyId: stri
     const room = MAX_PHOTOS - order.length;
     const list = [...files].slice(0, room);
     setError(files.length > room ? `يمكنك إضافة ${MAX_PHOTOS} صورة كحد أقصى` : undefined);
-    const failed = await uploadPhotos(propertyId, list, (done, total) => setUploading({ done, total }));
+    const failed = await uploadPhotos(propertyPhotos(propertyId, (path) => registerImage(propertyId, path)), list, (done, total) => setUploading({ done, total }));
     if (failed) setError(failed);
     setUploading(null);
     if (fileRef.current) fileRef.current.value = "";

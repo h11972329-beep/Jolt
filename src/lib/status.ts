@@ -10,6 +10,13 @@ export type OrderStatus =
 export type PaymentStatus =
   | "initiated" | "receipt_review" | "paid" | "failed" | "refunded" | "partially_refunded" | "disputed";
 
+export type ServiceStatus = "pending_review" | "active" | "inactive";
+export const SERVICE_STATUS: StatusMap<ServiceStatus> = {
+  pending_review: { label: "قيد المراجعة", tone: "amber" },
+  active: { label: "منشورة", tone: "green" },
+  inactive: { label: "معادة للتعديل", tone: "red" },
+};
+
 export const BOOKING_STATUS: StatusMap<BookingStatus> = {
   pending_payment: { label: "بانتظار الدفع", tone: "amber" },
   pending_approval: { label: "بانتظار الموافقة", tone: "amber" },

@@ -7,8 +7,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/input";
 import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/onboarding/steps";
-import { uploadPhotos } from "@/components/owner/photo-uploader";
-import { removeImage, setCover } from "@/app/owner/onboarding/actions";
+import { propertyPhotos, uploadPhotos } from "@/components/owner/photo-uploader";
+import { registerImage, removeImage, setCover } from "@/app/owner/onboarding/actions";
 import type { PropertyImage } from "@/lib/onboarding/data.server";
 
 export function PhotosManager({ propertyId, images, backHref, nextHref }: {
@@ -27,7 +27,7 @@ export function PhotosManager({ propertyId, images, backHref, nextHref }: {
     setError(undefined);
     const list = [...files].slice(0, room);
     if (files.length > room) setError(`يمكنك إضافة ${MAX_PHOTOS} صورة كحد أقصى`);
-    const failed = await uploadPhotos(propertyId, list, (done, total) => setUploading({ done, total }));
+    const failed = await uploadPhotos(propertyPhotos(propertyId, (path) => registerImage(propertyId, path)), list, (done, total) => setUploading({ done, total }));
     if (failed) setError(failed);
     setUploading(null);
     if (fileRef.current) fileRef.current.value = "";

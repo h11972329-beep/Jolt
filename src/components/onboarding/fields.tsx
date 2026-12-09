@@ -43,8 +43,9 @@ export function SelectField({
   return (
     <div>
       <Label htmlFor={id} required={required}>{label}</Label>
+      {/* Keyed by its value: React's form reset after an action would otherwise drop a select back to its first default. */}
       <select
-        id={id} name={name} defaultValue={defaultValue}
+        key={defaultValue} id={id} name={name} defaultValue={defaultValue}
         aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
         className={cn(fieldClass, "h-11 appearance-none")}
       >

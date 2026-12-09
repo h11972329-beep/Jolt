@@ -8,6 +8,7 @@ import { parseBusiness, parseCoverage, parsePaymentMethods } from "@/lib/provide
 import { parseBank } from "@/lib/onboarding/schemas";
 import { providerErrorMessage } from "@/lib/provider/errors";
 import { providerStage } from "@/lib/provider/steps";
+import { formValues } from "@/lib/provider/form-values";
 import type { StepState } from "@/app/owner/onboarding/actions";
 
 export type ProviderFormStep = "business" | "coverage" | "payments" | "bank";
@@ -17,21 +18,10 @@ const NEXT: Record<ProviderFormStep, string> = {
 };
 const FAILED = "تعذر الحفظ، حاول مرة أخرى";
 
-function formValues(form: FormData): Record<string, string | string[]> {
-  const out: Record<string, string | string[]> = {};
-  for (const key of new Set(form.keys())) {
-    if (key.startsWith("$")) continue;
-    const all = form.getAll(key).filter((v): v is string => typeof v === "string");
-    out[key] = key === "method" ? all : (all[0] ?? "");
-  }
-  if (!("method" in out)) out.method = [];
-  return out;
-}
-
 /** Saves one part of the provider's details. The wizard moves on to the next step; settings stay and confirm. */
 export async function saveProviderStep(step: ProviderFormStep, mode: "wizard" | "settings", _prev: StepState, form: FormData): Promise<StepState> {
   const user = await requireRole("provider");
-  const values = formValues(form);
+  const values = formValues(form, ["method"]);
   const fail = (errors: Record<string, string>): StepState => ({ ok: false, errors, values });
   const me = await loadMyProvider();
   if (providerStage(me) === "in_review") return fail({ form: "بياناتك قيد المراجعة، ستتمكن من التعديل بعد رد فريق Jolt" });

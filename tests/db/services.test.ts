@@ -140,6 +140,7 @@ test("owner manages services shown on own property only", async () => {
   const a = await createUser(c, { role: "owner" });
   const b = await createUser(c, { role: "owner" });
   const propA = await createProperty(c, a, { status: "active" });
+  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'premium') where id = $1", [a]);
   await as(c, a, () => c.query("insert into public.property_services (property_id, service_id) values ($1, $2)", [propA, p.serviceId]));
   await expectDenied(as(c, b, () => c.query("insert into public.property_services (property_id, service_id) values ($1, $2)", [propA, p.serviceId])));
 });

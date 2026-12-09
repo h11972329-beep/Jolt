@@ -52,3 +52,26 @@ export async function completeProperty(c: pg.Client, owner: string, opts: { imag
   await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'basic') where id = $1", [owner]);
   return id;
 }
+
+/** A provider user with a draft service_providers row (status pending, not submitted). */
+export async function draftProvider(c: pg.Client, cityName = "الرياض"): Promise<{ user: string; providerId: string; cityId: number }> {
+  const { createUser } = await import("./helpers");
+  const user = await createUser(c, { role: "provider" });
+  const cityId = (await c.query("select id from public.cities where name_ar = $1", [cityName])).rows[0].id as number;
+  const { rows } = await as(c, user, () =>
+    c.query("insert into public.service_providers (user_id, business_name, contact_phone, base_city_id) values ($1, 'مؤسسة المرح', '0555555555', $2) returning id",
+      [user, cityId]));
+  return { user, providerId: rows[0].id, cityId };
+}
+
+/** Adds coverage for the provider's city and one pending service with one image row; returns the service id. */
+export async function completeProvider(c: pg.Client, p: { user: string; providerId: string; cityId: number }): Promise<string> {
+  const cat = (await c.query("select id from public.service_categories where key = 'sweets_machines'")).rows[0].id;
+  return as(c, p.user, async () => {
+    await c.query("insert into public.provider_coverage (provider_id, city_id, delivery_fee, travel_minutes) values ($1, $2, 5000, 40) on conflict do nothing", [p.providerId, p.cityId]);
+    const s = (await c.query("insert into public.services (provider_id, category_id, name, price) values ($1, $2, 'آلة آيسكريم', 30000) returning id",
+      [p.providerId, cat])).rows[0].id as string;
+    await c.query("insert into public.service_images (service_id, path) values ($1, $2)", [s, `${s}/a.webp`]);
+    return s;
+  });
+}

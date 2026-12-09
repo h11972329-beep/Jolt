@@ -66,6 +66,25 @@ test("public_calendar reveals availability only, and only for visible properties
   expect((await as(c, owner, () => c.query(`select * from public.public_calendar($1, '${D("2027-03-07")}', '${D("2027-03-08")}')`, [draft]))).rowCount).toBe(2);
 });
 
+test("public_calendar: a period chalet's day stays open while any period on it is free", async () => {
+  const owner = await createUser(c, { role: "owner" });
+  const id = await activeProperty(owner);
+  const add = async (name: string, a: string, b: string) => (await c.query(
+    "insert into public.property_periods (property_id, name, start_time, end_time, price) values ($1, $2, $3, $4, 40000) returning id",
+    [id, name, a, b])).rows[0].id as string;
+  const morning = await add("صباحية", "08:00", "16:00");
+  const evening = await add("مسائية", "17:00", "23:00");
+  await c.query("update public.properties set booking_unit = 'period' where id = $1", [id]);
+  const day = async () => (await anon(() => c.query(
+    `select available from public.public_calendar($1, '${D("2027-03-10")}', '${D("2027-03-10")}')`, [id]))).rows[0].available;
+  expect(await day()).toBe(true);
+  expect((await book(id, D("2027-03-10"), null, { period: morning })).error).toBeNull();
+  expect(await day()).toBe(true);
+  await expectError(book(id, D("2027-03-10"), null, { period: morning }), "UNAVAILABLE");
+  expect((await book(id, D("2027-03-10"), null, { period: evening })).error).toBeNull();
+  expect(await day()).toBe(false);
+});
+
 test("quote_stay prices nights from the calendar and refuses bad stays", async () => {
   const owner = await createUser(c, { role: "owner" });
   const id = await activeProperty(owner);
@@ -103,6 +122,25 @@ test("request_otp validates the phone, rate-limits, and keeps codes away from an
   expect(await readOtp(phone)).toMatch(/^[0-9]{6}$/);
   await expectError(anon(() => c.query("select * from public.otp_verifications")), "permission denied");
   expect((await anon(() => c.query("select * from public.notifications"))).rowCount).toBe(0);
+});
+
+test("request_otp: two sends racing for one phone cannot pass the limit together", async () => {
+  const phone = newPhone();
+  await requestOtp(phone);
+  await requestOtp(phone);
+  const other = await db();
+  try {
+    await c.query("begin");
+    await c.query("set local role anon");
+    await c.query("select public.request_otp($1)", [phone]);
+    const second = as(other, null, () => other.query("select public.request_otp($1)", [phone]));
+    await new Promise((r) => setTimeout(r, 300));
+    await c.query("commit");
+    await expectError(second, "OTP_RATE_LIMIT");
+  } finally {
+    await c.query("rollback").catch(() => {});
+    await other.end();
+  }
 });
 
 test("create_booking_request stores a held request with the server price", async () => {

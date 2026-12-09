@@ -235,6 +235,9 @@ test("accepting after respond_by raises EXPIRED and leaves the order expired; ex
   expect((await c.query("select public.expire_stale_orders() n")).rows[0].n).toBeGreaterThanOrEqual(1);
   expect((await orderRow(b.tracking_token)).status).toBe("expired");
   await c.query("select public.expire_stale_orders()");
+  await as(c, m.provider.user, () => c.query("select public.expire_my_orders()"));
+  await expectDenied(as(c, null, () => c.query("select public.expire_my_orders()")));
+  await expectDenied(as(c, m.provider.user, () => c.query("select public.expire_stale_orders()")));
   for (const o of [a, b]) {
     const ns = (await c.query("select channel from public.notifications where payload->>'reference' = $1 and type = 'service_order_expired' order by channel", [o.reference])).rows;
     expect(ns).toEqual([{ channel: "in_app" }, { channel: "sms" }]);

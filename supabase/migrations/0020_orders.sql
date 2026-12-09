@@ -252,6 +252,12 @@ begin
   end if;
 end $$;
 
+-- Lazy expiry for signed-in pages (the provider inbox), in case the cron job is late or absent.
+create or replace function public.expire_my_orders() returns int
+language sql volatile security definer set search_path = public as $$
+  select public.expire_stale_orders()
+$$;
+
 -- 11. The guest's view of one order by its token. The provider's phone appears only while the order is under way.
 create or replace function public.order_by_token(p_token text) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -453,7 +459,8 @@ begin
     execute format('revoke execute on function %s from public', f);
     execute format('grant execute on function %s to anon, authenticated, service_role', f);
   end loop;
-  foreach f in array array['public.provider_order_action(uuid, text, text)', 'public.provider_send_message(uuid, text)'] loop
+  foreach f in array array['public.provider_order_action(uuid, text, text)', 'public.provider_send_message(uuid, text)',
+                           'public.expire_my_orders()'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated, service_role', f);
   end loop;

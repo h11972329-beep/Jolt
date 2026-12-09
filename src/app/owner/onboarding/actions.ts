@@ -1,9 +1,10 @@
 "use server";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { loadProperty } from "@/lib/onboarding/data.server";
-import { submitErrorMessage } from "@/lib/onboarding/errors";
+import { dbErrorMessage, submitErrorMessage } from "@/lib/onboarding/errors";
 import { MAX_PHOTOS, STEP_KEYS, isStepKey, nextStep, progressFor, type StepKey } from "@/lib/onboarding/steps";
 import {
   parseBank, parseDetails, parseFacilities, parsePlan, parsePolicies, parsePricing, type DetailsData,
@@ -14,7 +15,6 @@ export type StepState = { ok: boolean; errors?: Record<string, string>; values?:
 const NOT_FOUND: StepState = { ok: false, errors: { form: "لم نجد هذا العقار" } };
 const FAILED = "تعذر الحفظ، حاول مرة أخرى";
 const SLUG_TAKEN = "هذا الرابط مستخدم، جرّب غيره";
-const WEEKEND = [4, 5];
 
 /** Form fields as strings, or string[] where a field repeats (checkboxes, periods). */
 function formValues(form: FormData): Record<string, string | string[]> {
@@ -57,7 +57,8 @@ export async function createProperty(_prev: StepState, form: FormData): Promise<
   redirect(`/owner/onboarding/${data.id}/facilities`);
 }
 
-export async function saveStep(id: string, step: StepKey, _prev: StepState, form: FormData): Promise<StepState> {
+/** Validates and writes one step's values; ok:true means saved (callers decide whether to redirect). */
+async function persistStep(id: string, step: StepKey, form: FormData): Promise<StepState> {
   const user = await requireRole("owner");
   if (!isStepKey(step) || step === "photos") return { ok: false, errors: { form: FAILED } };
   const property = await loadProperty(id);
@@ -68,10 +69,13 @@ export async function saveStep(id: string, step: StepKey, _prev: StepState, form
 
   switch (step) {
     case "details": {
-      const r = parseDetails(values);
+      // A submitted property keeps its slug (printed QR codes point at it); the form shows it read-only.
+      const r = parseDetails(property.status === "draft" ? values : { ...values, slug: property.slug });
       if (!r.ok) return fail(r.errors);
-      const { error } = await sb.from("properties").update(detailsRow(r.data)).eq("id", id);
-      if (error) return fail(isSlugConflict(error) ? { slug: SLUG_TAKEN } : { form: FAILED });
+      const row = detailsRow(r.data);
+      const { error } = await sb.from("properties")
+        .update(property.status === "draft" ? row : { ...row, slug: undefined }).eq("id", id);
+      if (error) return fail(isSlugConflict(error) ? { slug: SLUG_TAKEN } : { form: dbErrorMessage(error) });
       break;
     }
     case "facilities": {
@@ -81,11 +85,8 @@ export async function saveStep(id: string, step: StepKey, _prev: StepState, form
       const { error } = await sb.from("properties")
         .update({ max_guests: d.maxGuests, rooms_count: d.roomsCount, facilities_count: d.facilitiesCount }).eq("id", id);
       if (error) return fail({ form: FAILED });
-      await sb.from("property_amenities").delete().eq("property_id", id);
-      if (d.amenityIds.length) {
-        const { error: e2 } = await sb.from("property_amenities").insert(d.amenityIds.map((a) => ({ property_id: id, amenity_id: a })));
-        if (e2) return fail({ amenities: "اختر من القائمة فقط" });
-      }
+      const { error: e2 } = await sb.rpc("set_property_amenities", { p_property: id, p_ids: d.amenityIds });
+      if (e2) return fail({ amenities: "اختر من القائمة فقط" });
       break;
     }
     case "pricing": {
@@ -93,29 +94,15 @@ export async function saveStep(id: string, step: StepKey, _prev: StepState, form
       if (!r.ok) return fail(r.errors);
       const d = r.data;
       const { error } = await sb.from("properties").update({
-        booking_unit: d.bookingUnit, check_in_time: d.checkIn, check_out_time: d.checkOut,
-        working_days: d.workingDays, min_nights: d.minNights,
+        check_in_time: d.checkIn, check_out_time: d.checkOut, working_days: d.workingDays, min_nights: d.minNights,
       }).eq("id", id);
       if (error) return fail({ form: FAILED });
-      // Replace only what this step owns: the base price, the Thu/Fri weekend price and the periods.
-      await sb.from("pricing_rules").delete().eq("property_id", id).eq("kind", "base");
-      await sb.from("pricing_rules").delete().eq("property_id", id).eq("kind", "weekday").contains("weekdays", WEEKEND).containedBy("weekdays", WEEKEND);
-      const rules = [
-        // Same keys on every row: a bulk insert sends NULL (not the column default) for keys a row lacks.
-        ...(d.basePrice !== null ? [{ property_id: id, kind: "base", weekdays: null, price: d.basePrice, priority: 0 }] : []),
-        ...(d.weekendPrice !== null ? [{ property_id: id, kind: "weekday", weekdays: WEEKEND, price: d.weekendPrice, priority: 10 }] : []),
-      ];
-      if (rules.length) {
-        const { error: e2 } = await sb.from("pricing_rules").insert(rules);
-        if (e2) return fail({ form: FAILED });
-      }
-      await sb.from("property_periods").delete().eq("property_id", id);
-      if (d.bookingUnit === "period" && d.periods.length) {
-        const { error: e3 } = await sb.from("property_periods").insert(d.periods.map((p, i) => ({
-          property_id: id, name: p.name, start_time: p.start, end_time: p.end, price: p.price, sort_order: i,
-        })));
-        if (e3) return fail({ periods: FAILED });
-      }
+      // Base, Thu/Fri and periods are replaced in one transaction (migration 0013).
+      const { error: e2 } = await sb.rpc("save_property_pricing", {
+        p_property: id, p_unit: d.bookingUnit, p_base: d.basePrice, p_weekend: d.weekendPrice,
+        p_periods: d.bookingUnit === "period" ? d.periods : [],
+      });
+      if (e2) return fail({ form: dbErrorMessage(e2) });
       break;
     }
     case "policies": {
@@ -150,8 +137,23 @@ export async function saveStep(id: string, step: StepKey, _prev: StepState, form
   }
 
   await refreshProgress(id, step);
+  return { ok: true };
+}
+
+/** Wizard save: on success moves to the next step (or review). */
+export async function saveStep(id: string, step: StepKey, _prev: StepState, form: FormData): Promise<StepState> {
+  const r = await persistStep(id, step, form);
+  if (!r.ok) return r;
   const next = nextStep(step);
   redirect(next ? `/owner/onboarding/${id}/${next}` : `/owner/onboarding/${id}/review`);
+}
+
+/** In-place save for /owner/property: stays on the page and confirms. */
+export async function saveSection(id: string, step: StepKey, _prev: StepState, form: FormData): Promise<StepState> {
+  const r = await persistStep(id, step, form);
+  if (!r.ok) return r;
+  revalidatePath("/owner", "layout");
+  return { ok: true, message: "تم الحفظ", values: formValues(form) };
 }
 
 const PATH = (id: string) => new RegExp(`^${id}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$`);
@@ -180,7 +182,7 @@ export async function removeImage(id: string, imageId: string): Promise<StepStat
   if (!property || !image) return NOT_FOUND;
   const sb = await createServerSupabase();
   const { error } = await sb.from("property_images").delete().eq("id", imageId);
-  if (error) return { ok: false, errors: { form: FAILED } };
+  if (error) return { ok: false, errors: { form: dbErrorMessage(error) } };
   await sb.storage.from("property-images").remove([image.path]);
   const rest = property.images.filter((i) => i.id !== imageId);
   if (image.isCover && rest.length) await sb.rpc("set_property_cover", { p_image: rest[0].id });

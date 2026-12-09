@@ -44,3 +44,11 @@ test("«الآن» is offered only for today", () => {
   fireEvent.change(screen.getByLabelText("التاريخ"), { target: { value: "2027-03-05" } });
   expect(screen.queryByRole("option", { name: "الآن" })).toBeNull();
 });
+
+test("each field error is shown once, not twice", async () => {
+  const bad = async () => ({ ok: false, errors: { name: "اكتب اسمك", phone: "رقم جوال سعودي يبدأ بـ 05" } });
+  render(<OrderForm service={svc} mode="qr" sendOtp={bad} {...base} />);
+  fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" }));
+  expect(await screen.findAllByText("اكتب اسمك")).toHaveLength(1);
+  expect(screen.getAllByText("رقم جوال سعودي يبدأ بـ 05")).toHaveLength(1);
+});

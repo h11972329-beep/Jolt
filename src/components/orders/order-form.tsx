@@ -50,7 +50,7 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
     <form className="space-y-4" noValidate aria-label={`طلب ${service.name}`}>
       <input type="hidden" name="service_id" value={service.service_id} />
       <div className="grid grid-cols-2 gap-3">
-        <Field id="o-date" label="التاريخ" error={errors.date}>
+        <Field inputOwnsError id="o-date" label="التاريخ" error={errors.date}>
           <Input id="o-date" name="date" type="date" dir="ltr" min={dateMin} max={dateMax} value={values.date} onChange={set("date")} error={errors.date} />
         </Field>
         <Field id="o-time" label="الوقت" error={errors.time}>
@@ -81,10 +81,10 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
 
       {mode === "qr" && (
         <>
-          <Field id="o-name" label="الاسم" error={errors.name}>
+          <Field inputOwnsError id="o-name" label="الاسم" error={errors.name}>
             <Input id="o-name" name="name" autoComplete="name" value={values.name} onChange={set("name")} error={errors.name} />
           </Field>
-          <Field id="o-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الطلب">
+          <Field inputOwnsError id="o-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الطلب">
             <Input id="o-phone" name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05XXXXXXXX" className="text-end"
               value={values.phone} onChange={set("phone")} error={errors.phone} />
           </Field>
@@ -101,7 +101,7 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
       </dl>
 
       {mode === "qr" && sent && (
-        <Field id="o-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
+        <Field inputOwnsError id="o-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
           <Input id="o-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
             className="text-center tracking-[0.4em]" value={values.otp} onChange={set("otp")} error={errors.otp} />
         </Field>
@@ -127,12 +127,13 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
   );
 }
 
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+// `Input` renders its own error (with aria-describedby); `inputOwnsError` stops it showing twice.
+function Field({ id, label, error, hint, inputOwnsError, children }: { id: string; label: string; error?: string; hint?: string; inputOwnsError?: boolean; children: React.ReactNode }) {
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error ? <FieldError>{error}</FieldError> : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
+      {error ? (inputOwnsError ? null : <FieldError>{error}</FieldError>) : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }

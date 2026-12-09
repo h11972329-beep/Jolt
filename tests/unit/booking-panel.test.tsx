@@ -87,3 +87,12 @@ test("a failed resend keeps the code field, so the code already received can sti
   expect(screen.getByLabelText("رمز التحقق")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "أرسل طلب الحجز" })).toBeInTheDocument();
 });
+
+test("each field error is shown once, not twice", async () => {
+  sendOtpAction.mockResolvedValue({ ok: false, errors: { name: "اكتب اسمك", phone: "رقم جوال سعودي يبدأ بـ 05" } });
+  render(<BookingPanel {...base} />);
+  await pickTwoNights();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" })); });
+  expect(await screen.findAllByText("اكتب اسمك")).toHaveLength(1);
+  expect(screen.getAllByText("رقم جوال سعودي يبدأ بـ 05")).toHaveLength(1);
+});

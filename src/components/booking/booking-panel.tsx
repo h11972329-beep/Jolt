@@ -102,14 +102,14 @@ export function BookingPanel(props: PanelProps) {
           <input type="hidden" name="check_in" value={picked.checkIn ?? ""} />
           <input type="hidden" name="check_out" value={picked.checkOut ?? ""} />
           <input type="hidden" name="period_id" value={periodId ?? ""} />
-          <Field id="g-name" label="الاسم" error={errors.name}>
+          <Field inputOwnsError id="g-name" label="الاسم" error={errors.name}>
             <Input id="g-name" name="name" autoComplete="name" value={guest.name} onChange={set("name")} error={errors.name} />
           </Field>
-          <Field id="g-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الحجز">
+          <Field inputOwnsError id="g-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الحجز">
             <Input id="g-phone" name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05XXXXXXXX"
               className="text-end" value={guest.phone} onChange={set("phone")} error={errors.phone} />
           </Field>
-          <Field id="g-guests" label={`عدد الضيوف (حتى ${props.maxGuests})`} error={errors.guests}>
+          <Field inputOwnsError id="g-guests" label={`عدد الضيوف (حتى ${props.maxGuests})`} error={errors.guests}>
             <Input id="g-guests" name="guests" inputMode="numeric" dir="ltr" className="text-end" value={guest.guests} onChange={set("guests")} error={errors.guests} />
           </Field>
           <Field id="g-notes" label="ملاحظات (اختياري)" error={errors.notes}>
@@ -118,7 +118,7 @@ export function BookingPanel(props: PanelProps) {
 
           {sent ? (
             <>
-              <Field id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
+              <Field inputOwnsError id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
                 <Input id="g-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
                   className="text-center tracking-[0.4em]" value={guest.otp} onChange={set("otp")} error={errors.otp} />
               </Field>
@@ -141,12 +141,13 @@ export function BookingPanel(props: PanelProps) {
   );
 }
 
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+// `Input` renders its own error (with aria-describedby); `inputOwnsError` stops it showing twice.
+function Field({ id, label, error, hint, inputOwnsError, children }: { id: string; label: string; error?: string; hint?: string; inputOwnsError?: boolean; children: React.ReactNode }) {
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error ? <FieldError>{error}</FieldError> : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
+      {error ? (inputOwnsError ? null : <FieldError>{error}</FieldError>) : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }

@@ -22,15 +22,20 @@ const toRow = (b: Raw): OwnerBookingRow => ({
   guestName: b.guest?.name ?? null, phone: b.guest?.phone ?? null, source: b.source, periodName: b.period?.name ?? null,
 });
 
-/** Bookings of one property whose stay touches the month (Riyadh), open requests first, then by arrival. */
+/** Whether a filter is shown month by month; open requests are always listed whole, so none is missed. */
+export const isMonthly = (filter: BookingFilter) => filter !== "open";
+
+/** Bookings of one property (those touching the month in Riyadh, except open requests), open requests first, then by arrival. */
 export async function listOwnerBookings(propertyId: string, filter: BookingFilter, ym: string): Promise<OwnerBookingRow[]> {
   const sb = await createServerSupabase();
-  const [y, m] = ym.split("-").map(Number);
-  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   let q = sb.from("bookings")
     .select("id, reference, status, stay, nights, total, source, guest:booking_guests(name, phone), period:property_periods(name)")
-    .eq("property_id", propertyId)
-    .overlaps("stay", `[${ym}-01 00:00+03,${next}-01 00:00+03)`);
+    .eq("property_id", propertyId);
+  if (isMonthly(filter)) {
+    const [y, m] = ym.split("-").map(Number);
+    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+    q = q.overlaps("stay", `[${ym}-01 00:00+03,${next}-01 00:00+03)`);
+  }
   const st = STATUSES[filter];
   if (st) q = q.in("status", st);
   const { data } = await q.limit(200);

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireOwnerProperty } from "@/lib/owner/current-property.server";
-import { FILTERS, listOwnerBookings, type BookingFilter } from "@/lib/owner/bookings.server";
+import { FILTERS, isMonthly, listOwnerBookings, type BookingFilter } from "@/lib/owner/bookings.server";
 import { addMonths, isYearMonth, todayRiyadh } from "@/lib/calendar/month";
 import { formatMonthYear } from "@/lib/calendar/format";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "الحجوزات" };
 
-type SP = { p?: string; m?: string; f?: string };
+type SP = { p?: string; m?: string; f?: BookingFilter };
 
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -29,9 +29,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const href = (o: Partial<SP>) => {
     const q = new URLSearchParams();
     if (all.length > 1) q.set("p", p.id);
-    const m = o.m ?? ym;
-    if (m !== today.slice(0, 7)) q.set("m", m);
     const f = o.f ?? filter;
+    const m = o.m ?? ym;
+    if (isMonthly(f) && m !== today.slice(0, 7)) q.set("m", m);
     if (f !== "all") q.set("f", f);
     const s = q.toString();
     return `/owner/bookings${s ? `?${s}` : ""}`;
@@ -51,12 +51,13 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         <ManualBookingForm propertyId={p.id} unit={p.bookingUnit} maxGuests={p.maxGuests ?? 1} today={today}
           periods={(periods.data ?? []).map((x) => ({ id: x.id, name: x.name, start: x.start_time.slice(0, 5), end: x.end_time.slice(0, 5) }))} />
       </div>
-      <div className="flex items-center justify-between rounded-card border border-line/70 bg-white px-3 py-2">
+      {isMonthly(filter) && <div className="flex items-center justify-between rounded-card border border-line/70 bg-white px-3 py-2">
         <Link href={href({ m: addMonths(ym, -1) })} aria-label="الشهر السابق" className="rounded-full p-2 hover:bg-ink/5"><ChevronRight className="size-5" aria-hidden /></Link>
         <h2 className="font-bold text-ink">{formatMonthYear(ym)}</h2>
         <Link href={href({ m: addMonths(ym, 1) })} aria-label="الشهر التالي" className="rounded-full p-2 hover:bg-ink/5"><ChevronLeft className="size-5" aria-hidden /></Link>
-      </div>
-      <BookingsList rows={rows} query={all.length > 1 ? `p=${p.id}` : ""} />
+      </div>}
+      <BookingsList rows={rows} query={all.length > 1 ? `p=${p.id}` : ""}
+        empty={isMonthly(filter) ? undefined : "لا طلبات بانتظار ردك"} />
     </div>
   );
 }

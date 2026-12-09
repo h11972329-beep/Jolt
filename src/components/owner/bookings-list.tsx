@@ -13,8 +13,8 @@ export type OwnerBookingRow = {
 };
 
 /** The owner's bookings: open requests first (the loader sorts), one card per booking. */
-export function BookingsList({ rows, query }: { rows: OwnerBookingRow[]; query: string }) {
-  if (!rows.length) return <p className="rounded-card border border-dashed border-line bg-white px-4 py-10 text-center text-sm text-muted">لا حجوزات في هذا الشهر</p>;
+export function BookingsList({ rows, query, empty = "لا حجوزات في هذا الشهر" }: { rows: OwnerBookingRow[]; query: string; empty?: string }) {
+  if (!rows.length) return <p className="rounded-card border border-dashed border-line bg-white px-4 py-10 text-center text-sm text-muted">{empty}</p>;
   return (
     <ul className="space-y-3">
       {rows.map((r) => (

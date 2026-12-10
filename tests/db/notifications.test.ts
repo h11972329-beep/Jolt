@@ -51,17 +51,21 @@ test("a booking made with an email code records the guest's email", async () => 
 });
 
 test("two senders never claim the same row, and stale claims are requeued", async () => {
+  // Other test files leave hundreds of queued rows; claims take the oldest first (500 at most), so set them aside.
+  await c.query("update public.notifications set status = 'skipped' where status in ('queued', 'sending')");
   const u = await createUser(c, { role: "owner" });
   for (let i = 0; i < 4; i++) await c.query("insert into public.notifications (user_id, type, channel) values ($1, 'test_claim', 'in_app')", [u]);
+  // A sender that died earlier left a claim behind: both senders see it as stale.
+  await c.query("insert into public.notifications (user_id, type, channel, status, claimed_at) values ($1, 'test_claim', 'in_app', 'sending', now() - interval '11 minutes')", [u]);
   const other = new pg.Client({ connectionString: DATABASE_URL }); await other.connect();
   try {
     await c.query("begin"); await c.query("set local role service_role");
     const a = (await c.query("select id from public.claim_notifications(1000)")).rows.map((r) => r.id);
-    await other.query("begin"); await other.query("set local role service_role");
+    await other.query("begin"); await other.query("set local role service_role"); await other.query("set local lock_timeout = '2s'");
     const b = (await other.query("select id from public.claim_notifications(1000)")).rows.map((r) => r.id);
     await other.query("commit"); await c.query("commit");
     expect(a.filter((x) => b.includes(x))).toEqual([]);
-  } finally { await other.end(); }
+  } finally { await other.query("rollback").catch(() => {}); await c.query("rollback").catch(() => {}); await other.end(); }
   const mine = (await c.query("select id, status, attempts from public.notifications where user_id = $1", [u])).rows;
   expect(mine.every((r) => r.status === "sending" && r.attempts === 1)).toBe(true);
   await c.query("update public.notifications set claimed_at = now() - interval '11 minutes' where id = $1", [mine[0].id]);

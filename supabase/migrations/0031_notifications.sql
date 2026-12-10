@@ -93,8 +93,11 @@ create or replace function public.claim_notifications(p_limit int)
 returns setof public.notifications
 language plpgsql volatile security definer set search_path = public as $$
 begin
+  -- Another sender may be requeueing or holding the same stale rows: never wait for it.
   update public.notifications set status = 'queued'
-  where status = 'sending' and claimed_at < now() - interval '10 minutes';
+  where id in (select id from public.notifications
+               where status = 'sending' and claimed_at < now() - interval '10 minutes'
+               for update skip locked);
   return query
   update public.notifications n set status = 'sending', attempts = n.attempts + 1, claimed_at = now()
   where n.id in (

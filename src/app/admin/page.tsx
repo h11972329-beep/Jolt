@@ -82,7 +82,7 @@ export default async function AdminHome() {
         )}
       </section>
       <StuckOrders rows={stuck} />
-      <OutboxCard rows={outbox} showCodes={env().APP_ENV === "development"} />
+      <OutboxCard rows={outbox.rows} counts={outbox.counts} showCodes={env().APP_ENV === "development"} />
     </div>
   );
 }

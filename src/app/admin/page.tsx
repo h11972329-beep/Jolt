@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { DashboardStatsGrid } from "@/components/admin/dashboard-stats";
 import { loadDashboardStats } from "@/lib/admin/dashboard.server";
-import { ADMIN_LINKS } from "@/components/app/admin-nav";
+import { ADMIN_LINKS } from "@/lib/admin/links";
 import { OutboxCard } from "@/components/admin/outbox-card";
 import { loadOutbox } from "@/lib/admin/outbox.server";
 import { env } from "@/lib/env";

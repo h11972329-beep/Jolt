@@ -1,18 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { Building2, Flag, Home, LifeBuoy, Map, ScrollText, Users, Wallet } from "lucide-react";
 import { AreaNav, type NavItem } from "@/components/app/area-nav";
+import { ADMIN_LINKS } from "@/lib/admin/links";
 
-export const ADMIN_LINKS: { label: string; href: string; icon: NavItem["icon"] }[] = [
-  { label: "الرئيسية", href: "/admin", icon: Home },
-  { label: "الشاليهات", href: "/admin/properties", icon: Building2 },
-  { label: "المستخدمون", href: "/admin/users", icon: Users },
-  { label: "الخريطة", href: "/admin/map", icon: Map },
-  { label: "الدعم", href: "/admin/support", icon: LifeBuoy },
-  { label: "المالية", href: "/admin/finance", icon: Wallet },
-  { label: "المفاتيح", href: "/admin/flags", icon: Flag },
-  { label: "السجل", href: "/admin/audit", icon: ScrollText },
-];
+export { ADMIN_LINKS };
 const MOBILE = ["الرئيسية", "الشاليهات", "الدعم", "المالية"];
 
 export function AdminNav() {

@@ -8,6 +8,8 @@ export type Tracking = {
   created_at: string; check_in: string; check_out: string; nights: number; total: number;
   guests_count: number | null; guest_name: string | null; owner_note: string | null; owner_phone: string | null;
   cancellation_rules: RefundRule[] | null;
+  /** Bank transfer (0028): the end of the owner's window, the gateway of the live payment, a late receipt, an IBAN due. */
+  owner_respond_by?: string | null; payment_gateway?: string | null; transfer_late?: boolean; refund_iban_needed?: boolean;
   property: { name: string; slug: string; address: string | null; lat: number | null; lng: number | null; check_in_time: string | null; check_out_time: string | null };
 };
 

@@ -18,6 +18,8 @@ export type PanelProps = {
   ym: string; grid: (string | null)[][]; days: Record<string, PublicDay>; prevHref: string | null; nextHref: string | null;
   /** Online payment is available (paymentsAvailable): the request is paid at once on Moyasar's page. */
   payOnline?: boolean;
+  /** Paid by bank transfer to Jolt (no gateway configured): the guest transfers and uploads the receipt. */
+  bankTransfer?: boolean;
   bookingMode?: "instant" | "request";
 };
 
@@ -129,7 +131,9 @@ export function BookingPanel(props: PanelProps) {
                 <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
                 {!props.payOnline
                   ? "هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه."
-                  : props.bookingMode === "instant"
+                  : props.bankTransfer
+                    ? "تحوّل المبلغ إلى حساب Jolt البنكي وترفع الإيصال خلال 10 دقائق، ثم يؤكد المالك حجزك."
+                    : props.bookingMode === "instant"
                     ? "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. يتأكد حجزك فور الدفع."
                     : "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. بعد الدفع يصل طلبك للمالك ويرد خلال 24 ساعة، وإن اعتذر يُعاد المبلغ كاملاً."}
               </p>

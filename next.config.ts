@@ -11,6 +11,8 @@ const supabaseHost = (() => {
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Bank-transfer receipts and bank documents (up to 5 MB) are uploaded through server actions.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   partialPrefetching: true,
   images: {
     formats: ["image/avif", "image/webp"],

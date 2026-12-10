@@ -8,6 +8,9 @@ import { refreshTarget, startPayment } from "@/lib/payments/service.server";
 import { parseOrderRequest, type OrderState } from "@/lib/orders/schemas";
 import type { PayState } from "@/components/payments/payment-card";
 import type { CancelState } from "@/components/payments/cancel-booking";
+import type { UploadState } from "@/components/payments/transfer-card";
+import { submitReceipt } from "@/lib/payments/bank-transfer.server";
+import { parseRefundIban, type RefundIbanState } from "@/lib/payments/refund-iban";
 
 /** An extra service ordered from the booking link: the booking token stands for the guest's identity. */
 export async function placeBookingOrder(bookingToken: string, _prev: OrderState, fd: FormData): Promise<OrderState> {
@@ -45,4 +48,26 @@ export async function cancelBooking(token: string): Promise<CancelState> {
   if (error) return { ok: false, message: bookingErrorMessage(error.message) };
   await refreshTarget("booking", token);
   redirect(`/t/${token}`);
+}
+
+/** The guest's bank-transfer receipt (within the hold, or late within 24 hours). */
+export async function uploadReceipt(token: string, _prev: UploadState, fd: FormData): Promise<UploadState> {
+  const file = fd.get("receipt");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "اختر ملف الإيصال" };
+  const r = await submitReceipt(token, file);
+  if (!r.ok) return { ok: false, message: r.error };
+  redirect(`/t/${token}`);
+}
+
+/** Where a bank-transfer refund is sent (anon RPC, the token is the key). */
+export async function saveRefundIban(token: string, _prev: RefundIbanState, fd: FormData): Promise<RefundIbanState> {
+  const parsed = parseRefundIban(fd);
+  if (!parsed.ok) return { ok: false, errors: parsed.errors };
+  const sb = createPublicSupabase();
+  if (!sb) return { ok: false, message: "الخدمة غير متاحة الآن، حاول لاحقاً" };
+  const { error } = await sb.rpc("guest_set_refund_iban", { p_token: token, p_iban: parsed.iban, p_name: parsed.name });
+  if (error) {
+    return { ok: false, message: error.message.includes("NO_REFUND_DUE") ? "لا يوجد مبلغ مستحق الاسترداد لهذا الحجز." : "تعذّر الحفظ، حاول مرة أخرى." };
+  }
+  return { ok: true };
 }

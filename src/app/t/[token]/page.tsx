@@ -19,10 +19,13 @@ import { PaymentCard } from "@/components/payments/payment-card";
 import { CancelBooking } from "@/components/payments/cancel-booking";
 import { loadCancelPreview, loadPaymentSummary } from "@/lib/payments/guest.server";
 import { refreshTarget } from "@/lib/payments/service.server";
-import { paymentsAvailable } from "@/lib/payments/available";
+import { bookingPayMode, joltBank, paymentsAvailable } from "@/lib/payments/available";
+import { TransferCard, type TransferStage } from "@/components/payments/transfer-card";
+import { RefundIbanForm } from "@/components/payments/refund-iban-form";
+import { receiptUploadOpen } from "@/lib/payments/transfer";
 import type { PaymentSummary } from "@/lib/payments/copy";
 import type { Tracking } from "@/lib/booking/tracking.server";
-import { cancelBooking, payBooking, placeBookingOrder } from "./actions";
+import { cancelBooking, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt } from "./actions";
 
 export const metadata: Metadata = { title: "متابعة الحجز", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -41,8 +44,26 @@ const NEXT_PAID: Partial<Record<string, string>> = {
   confirmed: "حجزك مؤكد ومدفوع. تواصل مع المالك لتفاصيل الوصول.",
 };
 
-function nextLine(t: Tracking, payment: PaymentSummary | null): string | undefined {
+// Paid by bank transfer: the owner confirms within 25 minutes, the money is checked by Jolt.
+const NEXT_TRANSFER: Partial<Record<string, string>> = {
+  pending_payment: "حوّل المبلغ وارفع الإيصال خلال المهلة لتثبيت حجزك، فالتواريخ محجوزة لك مؤقتاً.",
+  pending_approval: "تم استلام طلب الحجز، وأرسلناه للمالك ليؤكده.",
+  confirmed: "تم الحجز. تواصل مع المالك لتفاصيل الوصول.",
+  rejected: "اعتذر المالك عن هذا الحجز، ويُعاد لك المبلغ كاملاً بعد التحقق من التحويل.",
+  cancelled: "أُلغي هذا الحجز.",
+};
+
+function nextLine(t: Tracking, payment: PaymentSummary | null, transfer: boolean): string | undefined {
+  if (transfer) return NEXT_TRANSFER[t.status] ?? NEXT[t.status];
   return (payment?.status === "paid" && NEXT_PAID[t.status]) || NEXT[t.status];
+}
+
+function transferStage(t: Tracking): TransferStage {
+  if (t.status === "pending_payment") return "awaiting_receipt";
+  if (t.status === "pending_approval") return "awaiting_owner";
+  if (t.status === "confirmed" || t.status === "completed") return "confirmed";
+  if (t.status === "expired") return "expired";
+  return "closed";
 }
 
 type PageProps = { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string }> };
@@ -53,9 +74,14 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
   const t = await loadTracking(token);
   if (!t) notFound();
   const payment = await loadPaymentSummary(token);
-  const canPay = t.status === "pending_payment" && (await paymentsAvailable());
-  const showPayment = !!payment || t.status === "pending_payment";
-  const cancelPreview = t.status === "confirmed" && payment?.status === "paid" ? await loadCancelPreview(token) : null;
+  const transfer = t.payment_gateway === "bank_transfer"
+    || (t.status === "pending_payment" && (await bookingPayMode()) === "bank_transfer");
+  const canPay = !transfer && t.status === "pending_payment" && (await paymentsAvailable());
+  const showPayment = !transfer && (!!payment || t.status === "pending_payment");
+  const stage = transfer ? transferStage(t) : null;
+  const canUpload = transfer && receiptUploadOpen(t, payment?.status ?? null);
+  const cancellable = payment?.status === "paid" || (transfer && payment?.status === "receipt_review" && !t.transfer_late);
+  const cancelPreview = t.status === "confirmed" && cancellable ? await loadCancelPreview(token) : null;
   const p = t.property;
   const isPeriod = t.nights === 0;
   const stay = isPeriod
@@ -69,13 +95,15 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
       <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold text-ink">متابعة الحجز</h1>
-          {t.status === "pending_approval" ? <Badge tone="amber">بانتظار موافقة المالك</Badge> : <StatusBadge kind="booking" status={t.status} />}
+          {t.status === "pending_approval"
+            ? <Badge tone="amber">{transfer ? "بانتظار تأكيد المالك" : "بانتظار موافقة المالك"}</Badge>
+            : <StatusBadge kind="booking" status={t.status} />}
         </div>
         {sp.paid === "1" && (payment?.status === "paid"
           ? <p role="status" className="mt-3 rounded-control bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">تم الدفع بنجاح، شكراً لك.</p>
           : t.status === "pending_payment" && <p role="status" className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900">لم يكتمل الدفع بعد. إن دفعت للتو فقد يتأخر التأكيد قليلاً، حدّث الصفحة بعد دقيقة.</p>)}
-        <p className="mt-3 text-sm text-ink/90">{nextLine(t, payment)}</p>
-        {t.owner_note && <p className="mt-2 rounded-control bg-canvas px-3 py-2 text-sm text-ink">ملاحظة المالك: {t.owner_note}</p>}
+        <p className="mt-3 text-sm text-ink/90">{nextLine(t, payment, transfer)}</p>
+        {t.owner_note && <p className="mt-2 rounded-control bg-canvas px-3 py-2 text-sm text-ink">{transfer ? "سبب المالك" : "ملاحظة المالك"}: {t.owner_note}</p>}
         <CopyReference reference={t.reference} />
       </section>
 
@@ -101,6 +129,12 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
           holdUntil={t.status === "pending_payment" ? t.hold_expires_at : null}
           pay={canPay ? payBooking.bind(null, token) : undefined} />
       )}
+      {stage && (
+        <TransferCard bank={stage === "awaiting_receipt" ? joltBank() : null} amount={Number(t.total)} reference={t.reference}
+          stage={stage} holdUntil={t.hold_expires_at} respondBy={t.owner_respond_by ?? null} late={!!t.transfer_late}
+          payment={payment} upload={canUpload ? uploadReceipt.bind(null, token) : undefined} />
+      )}
+      {transfer && t.refund_iban_needed && <RefundIbanForm save={saveRefundIban.bind(null, token)} />}
       {cancelPreview && <CancelBooking preview={cancelPreview} cancel={cancelBooking.bind(null, token)} />}
 
       {extras && (extras.orders.length > 0 || extras.services.length > 0) && (

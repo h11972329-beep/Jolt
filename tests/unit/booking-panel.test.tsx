@@ -106,3 +106,13 @@ test("the booking panel says «متابعة للدفع» when payment is require
   expect(await screen.findByRole("button", { name: "متابعة للدفع" })).toBeInTheDocument();
   expect(screen.getByText(/يتأكد حجزك فور الدفع/)).toBeInTheDocument();
 });
+
+test("by bank transfer the panel explains the transfer and the owner's confirmation", async () => {
+  sendOtpAction.mockResolvedValue({ ok: true, phone: "05****1234", sentAt: Date.now() });
+  render(<BookingPanel {...base} payOnline bankTransfer bookingMode="instant" />);
+  await pickTwoNights();
+  fireEvent.change(await screen.findByLabelText("الاسم"), { target: { value: "سارة" } });
+  fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" }));
+  expect(await screen.findByRole("button", { name: "متابعة للدفع" })).toBeInTheDocument();
+  expect(screen.getByText("تحوّل المبلغ إلى حساب Jolt البنكي وترفع الإيصال خلال 10 دقائق، ثم يؤكد المالك حجزك.")).toBeInTheDocument();
+});

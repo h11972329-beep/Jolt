@@ -106,16 +106,18 @@ export function snapshotOf(p: Omit<OnboardingProperty, "snapshot">): PropertySna
 
 export type OwnerPropertyRow = {
   id: string; name: string; status: OnboardingProperty["status"]; progress: number; resumeStep: StepKey | null; coverUrl: string | null;
+  reviewNote: string | null;
 };
 
 /** The signed-in owner's properties, newest first, with their wizard progress. */
 export async function listOwnerProperties(ownerId: string): Promise<OwnerPropertyRow[]> {
   const sb = await createServerSupabase();
-  const { data } = await sb.from("properties").select("id").eq("owner_id", ownerId).order("created_at", { ascending: false });
+  const { data } = await sb.from("properties").select("id, review_note").eq("owner_id", ownerId).order("created_at", { ascending: false });
+  const notes = new Map((data ?? []).map((r) => [r.id as string, (r.review_note as string | null) ?? null]));
   const loaded = await Promise.all((data ?? []).map((r) => loadProperty(r.id)));
   return loaded.filter((p): p is OnboardingProperty => p !== null).map((p) => ({
     id: p.id, name: p.name, status: p.status, progress: progressFor(p.snapshot), resumeStep: firstIncompleteStep(p.snapshot),
-    coverUrl: p.images.find((i) => i.isCover)?.url ?? null,
+    coverUrl: p.images.find((i) => i.isCover)?.url ?? null, reviewNote: notes.get(p.id) ?? null,
   }));
 }
 

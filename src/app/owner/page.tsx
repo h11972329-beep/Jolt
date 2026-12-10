@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReviewNote } from "@/components/owner/review-note";
 import { BellRing, CalendarCheck, CalendarClock, CheckCircle2, Coins, Gauge, HandCoins, Home, Plus, ShoppingBag, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { listOwnerProperties } from "@/lib/onboarding/data.server";
@@ -55,6 +56,7 @@ export default async function OwnerHome() {
                   <h3 className="truncate font-bold text-ink">{p.name}</h3>
                   <StatusBadge kind="property" status={p.status} />
                 </div>
+                <ReviewNote status={p.status} note={p.reviewNote} />
                 {p.status === "draft" && (
                   <>
                     <div className="flex items-center gap-3 text-xs text-muted">

@@ -26,7 +26,9 @@ import { paidToOwnerNote, receiptUploadOpen } from "@/lib/payments/transfer";
 import { applyTransferWindows, openBankTransfer } from "@/lib/payments/bank-transfer.server";
 import type { PaymentSummary } from "@/lib/payments/copy";
 import type { Tracking } from "@/lib/booking/tracking.server";
-import { cancelBooking, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt } from "./actions";
+import { cancelBooking, fileGuestComplaint, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt } from "./actions";
+import { GuestSupport } from "@/components/support/guest-support";
+import { loadGuestComplaints } from "@/lib/support/support.server";
 
 export const metadata: Metadata = { title: "متابعة الحجز", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -97,6 +99,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
   const rules = policyLines(t.cancellation_rules);
   const extras = t.status === "confirmed" ? await loadExtras(token, p.slug, t.check_in.slice(0, 10), t.check_out.slice(0, 10)) : null;
   const onlineOrders = extras ? await paymentsAvailable() : false;
+  const complaints = await loadGuestComplaints(token);
   return (
     <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-6">
       <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -188,6 +191,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
           <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-ink/90">{rules.map((l) => <li key={l}>{l}</li>)}</ul>
         </section>
       )}
+      <GuestSupport rows={complaints} submit={fileGuestComplaint.bind(null, token)} />
       <p className="text-center text-xs text-muted">احفظ هذا الرابط لمتابعة حجزك.</p>
     </main>
   );

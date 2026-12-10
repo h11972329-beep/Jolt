@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Home, ListChecks, Settings, Sparkles, Wallet } from "lucide-react";
+import { ClipboardList, Home, LifeBuoy, ListChecks, Settings, Sparkles, Wallet } from "lucide-react";
 import { AreaNav, type NavItem } from "@/components/app/area-nav";
 
 const ITEMS: { label: string; icon: NavItem["icon"]; href?: string; prefix?: string }[] = [
@@ -9,6 +9,7 @@ const ITEMS: { label: string; icon: NavItem["icon"]; href?: string; prefix?: str
   { label: "الإعداد", icon: ListChecks, href: "/provider/onboarding/business", prefix: "/provider/onboarding" },
   { label: "الطلبات", icon: ClipboardList, href: "/provider/orders", prefix: "/provider/orders" },
   { label: "الأرباح", icon: Wallet, href: "/provider/earnings", prefix: "/provider/earnings" },
+  { label: "الدعم", icon: LifeBuoy, href: "/provider/support" },
   { label: "الإعدادات", icon: Settings, href: "/provider/settings" },
 ];
 const MOBILE = ["الرئيسية", "الخدمات", "الطلبات", "الإعدادات"];

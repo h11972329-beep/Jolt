@@ -17,7 +17,9 @@ import { PaymentCard } from "@/components/payments/payment-card";
 import { loadPaymentSummary } from "@/lib/payments/guest.server";
 import { refreshTarget } from "@/lib/payments/service.server";
 import { paymentsAvailable } from "@/lib/payments/available";
-import { sendGuestMessage } from "./actions";
+import { fileGuestComplaint, sendGuestMessage } from "./actions";
+import { GuestSupport } from "@/components/support/guest-support";
+import { loadGuestComplaints } from "@/lib/support/support.server";
 import { payOrder } from "./pay";
 import { formatDuration } from "@/lib/duration";
 
@@ -52,6 +54,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   const canPay = o.status === "pending_payment" && (await paymentsAvailable());
   const eta = etaDeadline(o);
   const open = OPEN.includes(o.status);
+  const complaints = await loadGuestComplaints(token);
   const steps = [
     { label: "أُرسل الطلب", at: o.created_at },
     { label: "قبول الطلب", at: o.accepted_at },
@@ -122,6 +125,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           <MessageThread messages={o.messages} me="guest" send={sendGuestMessage.bind(null, token)} closed={!open} />
         </div>
       </section>
+      <GuestSupport rows={complaints} submit={fileGuestComplaint.bind(null, token)} />
     </main>
   );
 }

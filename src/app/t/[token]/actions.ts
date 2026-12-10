@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPublicSupabase } from "@/lib/supabase/public";
 import { orderErrorMessage } from "@/lib/orders/errors";
@@ -10,6 +11,8 @@ import type { PayState } from "@/components/payments/payment-card";
 import type { CancelState } from "@/components/payments/cancel-booking";
 import type { UploadState } from "@/components/payments/transfer-card";
 import { submitReceipt } from "@/lib/payments/bank-transfer.server";
+import { fileGuestComplaintFor } from "@/lib/support/support.server";
+import type { ComplaintState } from "@/lib/support/schemas";
 import { parseRefundIban, type RefundIbanState } from "@/lib/payments/refund-iban";
 
 /** An extra service ordered from the booking link: the booking token stands for the guest's identity. */
@@ -70,4 +73,11 @@ export async function saveRefundIban(token: string, _prev: RefundIbanState, fd: 
     return { ok: false, message: error.message.includes("NO_REFUND_DUE") ? "لا يوجد مبلغ مستحق الاسترداد لهذا الحجز." : "تعذّر الحفظ، حاول مرة أخرى." };
   }
   return { ok: true };
+}
+
+/** A complaint from the guest's booking link. */
+export async function fileGuestComplaint(token: string, _prev: ComplaintState, fd: FormData): Promise<ComplaintState> {
+  const r = await fileGuestComplaintFor(token, fd);
+  if (r.ok) revalidatePath(`/t/${encodeURIComponent(token)}`);
+  return r;
 }

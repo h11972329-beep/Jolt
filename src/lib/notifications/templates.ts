@@ -1,0 +1,104 @@
+// Arabic text for every notification the database queues. The same text feeds
+// the in-app bell, Web Push, email and (once a provider exists) SMS.
+
+export type NotificationText = { title: string; body: string; href: string | null };
+type Payload = Record<string, unknown>;
+
+export const GENERIC_TITLE = "إشعار جديد من Jolt";
+
+const str = (v: unknown): string => (typeof v === "string" || typeof v === "number" ? String(v).trim() : "");
+const ref = (p: Payload) => (str(p.reference) ? ` رقم ${str(p.reference)}` : "");
+const money = (v: unknown) => (Number.isFinite(Number(v)) && str(v) ? ` بمبلغ ${Number(v).toLocaleString("en-US")} ر.س` : "");
+const extra = (label: string, v: unknown) => (str(v) ? ` ${label}: ${str(v)}` : "");
+const named = (p: Payload) => (str(p.name) ? ` «${str(p.name)}»` : "");
+const tracking = (p: Payload) => (str(p.token) ? `/t/${encodeURIComponent(str(p.token))}` : null);
+const orderTracking = (p: Payload) => (str(p.token) ? `/o/${encodeURIComponent(str(p.token))}` : null);
+
+type Template = (p: Payload) => NotificationText;
+const owner = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: "/owner/bookings" });
+const guest = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: tracking(p) });
+const orderGuest = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: orderTracking(p) });
+const provider = (title: string, body: (p: Payload) => string, href = "/provider/orders"): Template => (p) => ({ title, body: body(p), href });
+const plain = (title: string, body: (p: Payload) => string, href: string | null = null): Template => (p) => ({ title, body: body(p), href });
+
+const TEMPLATES: Record<string, Template> = {
+  otp: (p) => ({ title: "رمز التحقق من Jolt", body: `رمز التحقق الخاص بك: ${str(p.code) || "—"}. صالح لمدة 10 دقائق، لا تشاركه مع أحد.`, href: null }),
+
+  // Owner
+  booking_request: owner("طلب حجز جديد", (p) => `وصلك طلب حجز جديد${ref(p)}. راجعه وردّ عليه.`),
+  booking_paid: owner("حجز مدفوع", (p) => `تم دفع الحجز${ref(p)}.`),
+  booking_transfer_received: owner("تحويل بنكي بانتظار تأكيدك", (p) => `أرسل الضيف${extra("", p.guest_name)} إيصال تحويل للحجز${ref(p)}. تحقق من وصول المبلغ وأكّد.`),
+  booking_owner_reminder: owner("تذكير: حجز بانتظار ردك", (p) => `الحجز${ref(p)} ما زال بانتظار ردك قبل انتهاء المهلة.`),
+  booking_payment_confirmed: owner("تم تأكيد الدفع", (p) => `تم تأكيد دفع الحجز${ref(p)}.`),
+  booking_auto_confirmed: owner("تم تأكيد حجز تلقائياً", (p) => `تم تأكيد الحجز${ref(p)} تلقائياً.`),
+  booking_cancelled_by_guest: owner("ألغى الضيف حجزه", (p) => `ألغى الضيف الحجز${ref(p)}.`),
+  booking_cancelled_underpaid: owner("أُلغي حجز لنقص المبلغ", (p) => `أُلغي الحجز${ref(p)} لأن المبلغ المحوّل أقل من المطلوب.`),
+
+  // Guest (stays)
+  booking_received: guest("استلمنا طلب حجزك", (p) => `استلمنا طلب حجزك${ref(p)} وهو بانتظار رد المالك.`),
+  booking_confirmed: guest("تم تأكيد حجزك", (p) => `تم تأكيد حجزك${ref(p)}. نتمنى لك إقامة سعيدة.`),
+  booking_rejected: guest("تعذّر قبول حجزك", (p) => `اعتذر المالك عن قبول الحجز${ref(p)}.${extra("السبب", p.reason)}`),
+  booking_cancelled: guest("تم إلغاء الحجز", (p) => `تم إلغاء الحجز${ref(p)}.${extra("السبب", p.reason)}`),
+  booking_expired: guest("انتهت مهلة الحجز", (p) => `انتهت مهلة الحجز${ref(p)} دون إتمامه.`),
+  booking_payment_rejected: guest("لم يتم تأكيد التحويل", (p) => `لم يتمكن المالك من تأكيد تحويل الحجز${ref(p)}.${extra("السبب", p.reason)}`),
+  refund_sent: guest("تم إرسال المبلغ المسترد", (p) => `أُرسل المبلغ المسترد${money(p.amount)} للحجز${ref(p)}.`),
+  refund_iban_needed: guest("نحتاج رقم الآيبان", (p) => `لإرجاع مبلغ الحجز${ref(p)} أدخل رقم الآيبان من صفحة الحجز.`),
+
+  // Guest (service orders)
+  service_order_received: orderGuest("استلمنا طلبك", (p) => `استلمنا طلب الخدمة${ref(p)} وهو بانتظار مقدّم الخدمة.`),
+  service_order_accepted: orderGuest("تم قبول طلبك", (p) => `قبل مقدّم الخدمة طلبك${ref(p)}.`),
+  service_order_rejected: orderGuest("تعذّر قبول طلبك", (p) => `اعتذر مقدّم الخدمة عن الطلب${ref(p)}.`),
+  service_order_on_the_way: orderGuest("مقدّم الخدمة في الطريق", (p) => `مقدّم الخدمة في طريقه إليك للطلب${ref(p)}.`),
+  service_order_arrived: orderGuest("وصل مقدّم الخدمة", (p) => `وصل مقدّم الخدمة للطلب${ref(p)}.`),
+
+  // Provider (and the guest, by SMS, for the shared ones)
+  service_order_new: provider("طلب خدمة جديد", (p) => `وصلك طلب خدمة جديد${ref(p)}. ردّ عليه بسرعة.`),
+  service_order_completed: (p) => ({ title: "اكتمل الطلب", body: `اكتمل طلب الخدمة${ref(p)}.`, href: orderTracking(p) ?? "/provider/orders" }),
+  service_order_auto_completed: provider("اكتمل طلب تلقائياً", (p) => `اكتمل الطلب${ref(p)} تلقائياً.`),
+  service_order_expired: (p) => ({ title: "انتهت مهلة الطلب", body: `انتهت مهلة الرد على الطلب${ref(p)}.`, href: orderTracking(p) ?? "/provider/orders" }),
+  provider_approve: provider("تم اعتماد حسابك", () => "تم اعتماد حسابك كمقدّم خدمة في Jolt.", "/provider"),
+  provider_return: provider("حسابك يحتاج تعديلات", (p) => `أعدنا طلب انضمامك للتعديل.${extra("الملاحظة", p.note)}`, "/provider/onboarding"),
+  provider_suspend: provider("تم إيقاف حسابك كمقدّم خدمة", (p) => `تم إيقاف حسابك مؤقتاً.${extra("السبب", p.note)}`, "/provider"),
+  provider_reinstate: provider("أُعيد تفعيل حسابك", () => "أُعيد تفعيل حسابك كمقدّم خدمة.", "/provider"),
+  service_approved: provider("تم اعتماد خدمتك", (p) => `تم اعتماد الخدمة${named(p)} وأصبحت ظاهرة للضيوف.`, "/provider/services"),
+  service_rejected: provider("لم تُعتمد خدمتك", (p) => `لم تُعتمد الخدمة${named(p)}.${extra("الملاحظة", p.note)}`, "/provider/services"),
+
+  // Admin
+  provider_submitted: plain("مقدّم خدمة بانتظار المراجعة", () => "أرسل مقدّم خدمة طلب انضمامه للمراجعة.", "/admin/providers"),
+
+  // Owner property
+  property_approve: plain("تم اعتماد شاليهك", (p) => `تم اعتماد${named(p) || " شاليهك"} وأصبح ظاهراً للضيوف.`, "/owner/property"),
+  property_return: plain("شاليهك يحتاج تعديلات", (p) => `أعدنا${named(p) || " شاليهك"} للتعديل.${extra("الملاحظة", p.note)}`, "/owner/property"),
+  property_suspend: plain("تم إيقاف شاليهك", (p) => `تم إيقاف${named(p) || " شاليهك"} مؤقتاً.${extra("السبب", p.note)}`, "/owner/property"),
+  property_reinstate: plain("أُعيد تفعيل شاليهك", (p) => `أُعيد تفعيل${named(p) || " شاليهك"}.`, "/owner/property"),
+  property_bookings_on: plain("تم تفعيل الحجوزات", (p) => `أصبح بإمكان الضيوف الحجز في${named(p) || " شاليهك"}.`, "/owner/bookings"),
+  property_bookings_off: plain("تم إيقاف الحجوزات", (p) => `أُوقفت الحجوزات الجديدة في${named(p) || " شاليهك"}.`, "/owner/bookings"),
+
+  // Everyone with an account
+  payout_sent: plain("تم تحويل مستحقاتك", (p) => `حوّلنا لك مستحقاتك${money(p.amount)}.`),
+  bank_account_verified: plain("تم توثيق حسابك البنكي", () => "تم توثيق حسابك البنكي وستصلك المستحقات عليه."),
+  bank_account_rejected: plain("لم يُوثّق حسابك البنكي", () => "لم نتمكن من توثيق حسابك البنكي. راجع البيانات وأعد إدخالها."),
+  account_suspended: plain("تم إيقاف حسابك", (p) => `تم إيقاف حسابك في Jolt.${extra("السبب", p.note)}`),
+  account_reactivated: plain("أُعيد تفعيل حسابك", () => "أُعيد تفعيل حسابك في Jolt."),
+  complaint_resolved: plain("تم حل شكواك", (p) => `تمت معالجة شكواك${str(p.subject) ? ` «${str(p.subject)}»` : ""}.${extra("الرد", p.resolution)}`),
+};
+
+export function notificationText(type: string, payload: Payload): NotificationText {
+  const t = Object.hasOwn(TEMPLATES, type) ? TEMPLATES[type] : null;
+  return t ? t(payload ?? {}) : { title: GENERIC_TITLE, body: "لديك تحديث جديد في Jolt.", href: null };
+}
+
+const escape = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+export function emailHtml(t: NotificationText, appUrl: string): string {
+  const link = t.href ? `${appUrl.replace(/\/$/, "")}${t.href}` : null;
+  const button = link
+    ? `<p style="margin:24px 0"><a href="${escape(link)}" style="background:#0f766e;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">فتح في Jolt</a></p>`
+    : "";
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f5f5f4;font-family:Tahoma,Arial,sans-serif">
+<div dir="rtl" style="max-width:520px;margin:24px auto;background:#fff;border-radius:12px;padding:24px;text-align:right;color:#1c1917">
+<h1 style="font-size:20px;margin:0 0 12px">${escape(t.title)}</h1>
+<p style="font-size:16px;line-height:1.7;margin:0">${escape(t.body)}</p>${button}
+<p style="font-size:12px;color:#78716c;margin-top:24px">Jolt</p></div></body></html>`;
+}

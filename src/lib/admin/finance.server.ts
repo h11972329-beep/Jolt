@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import type { AdminPayment } from "@/components/admin/finance/payments-table";
 import type { AdminRefund } from "@/components/admin/finance/refunds-queue";
 import type { AdminPayout } from "@/components/admin/finance/payouts-queue";
@@ -43,13 +44,14 @@ async function loadTransfers(sb: Awaited<ReturnType<typeof createServerSupabase>
   return out.sort((a, b) => a.checkIn.localeCompare(b.checkIn));
 }
 
-/** Everything the finance page shows, read with the admin's own session (RLS: is_admin()). */
+/** Everything the finance page shows, read with the admin's own session (RLS: is_admin()); only guests' refund IBANs are
+ *  read with the service role. Call it only behind requireRole("admin"). */
 export async function loadAdminFinance(): Promise<AdminFinance> {
   const sb = await createServerSupabase();
   const [payments, refunds, payouts, banks, disputes, receivables, transfers] = await Promise.all([
     sb.from("payments").select("id, reference, purpose, gateway, status, amount, fee_amount, is_test, gateway_note, created_at")
       .or("status.neq.initiated,gateway_note.not.is.null").order("created_at", { ascending: false }).limit(100),
-    sb.from("refunds").select("id, payment_id, amount, reason, status, created_at, customer_iban, customer_name, payment:payments(reference, gateway, is_test, booking:bookings(guest:booking_guests(phone)))")
+    sb.from("refunds").select("id, payment_id, amount, reason, status, created_at, payment:payments(reference, gateway, is_test, booking:bookings(guest:booking_guests(phone)))")
       .in("status", ["pending", "failed"]).order("created_at").limit(100),
     sb.from("payouts").select("id, beneficiary_type, beneficiary_id, amount, status, bank_reference, bank_account_snapshot, is_test, created_at")
       .in("status", ["pending", "approved"]).order("created_at").limit(100),
@@ -59,6 +61,13 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
     sb.from("ledger_entries").select("account, amount").like("account", "cash_receivable:%").eq("is_test", false).limit(5000),
     loadTransfers(sb),
   ]);
+
+  // Guests' refund IBANs are never readable by a client session (0005), so the server reads them for the admin.
+  const refundIds = (refunds.data ?? []).map((r) => r.id);
+  const ibans = refundIds.length
+    ? (await createAdminSupabase().from("refunds").select("id, customer_iban, customer_name").in("id", refundIds)).data ?? []
+    : [];
+  const ibanOf = new Map(ibans.map((r) => [r.id as string, r as { customer_iban: string | null; customer_name: string | null }]));
 
   // Names of the owners and providers the payouts and bank accounts belong to.
   const holders = [...(payouts.data ?? []).map((p) => [p.beneficiary_type, p.beneficiary_id]), ...(banks.data ?? []).map((b) => [b.holder_type, b.holder_id])];
@@ -94,7 +103,7 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
       const py = one(r.payment);
       return { id: r.id, paymentId: r.payment_id, reference: py?.reference ?? "—", amount: Number(r.amount), reason: r.reason,
         status: r.status as AdminRefund["status"], gateway: py?.gateway ?? "moyasar", at: r.created_at, isTest: !!py?.is_test,
-        customerIban: r.customer_iban, customerName: r.customer_name,
+        customerIban: ibanOf.get(r.id)?.customer_iban ?? null, customerName: ibanOf.get(r.id)?.customer_name ?? null,
         guestPhone: (py as { booking?: { guest?: { phone?: string } | null } | null } | null)?.booking?.guest?.phone ?? null };
     }),
     payouts: (payouts.data ?? []).map((p) => ({ id: p.id, beneficiary: name.get(p.beneficiary_id) ?? "—", amount: Number(p.amount),

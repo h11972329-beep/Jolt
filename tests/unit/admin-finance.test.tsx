@@ -77,3 +77,10 @@ test("a sandbox payment without a fee says so instead of a bare 0 ر.س; a real 
   expect(within(screen.getByText("PAY-T").closest("tr")!).getByText("لا رسوم في الاختبار")).toBeInTheDocument();
   expect(within(screen.getByText("PAY-R").closest("tr")!).getByText("20 ر.س")).toBeInTheDocument();
 });
+
+test("a rejected bank transfer shows the admin's reason, not a gateway mismatch", () => {
+  render(<PaymentsTable rows={[{ id: "t1", reference: "PAY-T1", purpose: "booking", gateway: "bank_transfer", status: "failed", amount: 85000,
+    fee: 0, isTest: true, at: "2026-12-10T05:00:00Z", note: "لم يصل التحويل إلى الحساب" }]} />);
+  expect(screen.getByText("رُفض: لم يصل التحويل إلى الحساب")).toBeInTheDocument();
+  expect(screen.queryByText("لا يطابق البوابة")).not.toBeInTheDocument();
+});

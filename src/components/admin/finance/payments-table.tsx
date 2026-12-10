@@ -3,7 +3,8 @@ import { formatSAR } from "@/lib/money";
 
 export type AdminPayment = {
   id: string; reference: string; purpose: string; gateway: string; status: string; amount: number; fee: number; isTest: boolean; at: string;
-  /** The gateway answered something that does not match (kept on the payment, nothing advanced). */
+  /** The gateway answered something that does not match (kept on the payment, nothing advanced); for a bank
+   *  transfer, the admin's reason for rejecting the receipt. */
   note?: string | null;
 };
 
@@ -41,7 +42,9 @@ export function PaymentsTable({ rows }: { rows: AdminPayment[] }) {
                   <td>{r.isTest && r.fee === 0 ? <span className="text-xs text-muted">لا رسوم في الاختبار</span> : formatSAR(r.fee)}</td>
                   <td className="space-x-1 space-x-reverse">
                     <Badge tone={STATUS[r.status]?.tone ?? "gray"}>{STATUS[r.status]?.label ?? r.status}</Badge>
-                    {r.note && <Badge tone="red">لا يطابق البوابة</Badge>}
+                    {r.note && (r.gateway === "bank_transfer"
+                      ? <span className="text-xs text-danger">رُفض: {r.note}</span>
+                      : <Badge tone="red">لا يطابق البوابة</Badge>)}
                     {r.isTest && <Badge tone="gray">تجريبي</Badge>}
                   </td>
                   <td className="text-xs text-muted">{time.format(new Date(r.at))}</td>

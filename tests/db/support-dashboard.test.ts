@@ -100,12 +100,14 @@ test("dashboard stats exclude test money", async () => {
   await payTarget(c, "booking", real.token, real.amount);
   const fake = await paidReadyBooking(c);
   await payTarget(c, "booking", fake.token, fake.amount, 0, true);
+  await c.query("update public.bookings set is_test = true where tracking_token = $1", [fake.token]);
   const txn = (isTest: boolean, amt: number) => JSON.stringify({ is_test: isTest, entries: [{ account: "platform", amount: amt }, { account: "gateway", amount: -amt }] });
   await c.query("select public.post_ledger($1::jsonb)", [txn(false, 2000)]);
   await c.query("select public.post_ledger($1::jsonb)", [txn(true, 1000)]);
   const s1 = await stats();
   expect(Number(s1.collected) - Number(s0.collected)).toBe(real.amount);
   expect(Number(s1.platform_earnings) - Number(s0.platform_earnings)).toBe(2000);
+  expect(Number(s1.bookings_30d.total) - Number(s0.bookings_30d.total)).toBe(1);
   expect(s1.properties).toHaveProperty("bookable");
   expect(s1).toHaveProperty("complaints_open");
   expect(s1).toHaveProperty("inquiries_new");

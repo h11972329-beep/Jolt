@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { userSearchFilter } from "@/lib/admin/search";
 import type { AdminUserRow } from "@/components/admin/users-table";
 import type { AdminFlagRow } from "@/components/admin/flags-list";
 import { FLAG_DEFAULTS, type FlagKey } from "@/lib/flags";
@@ -7,16 +8,13 @@ import { FLAG_DEFAULTS, type FlagKey } from "@/lib/flags";
 type RawUser = { id: string; full_name: string; email: string | null; phone: string | null; status: AdminUserRow["status"]; created_at: string;
   user_roles: { roles: { key: string } | null }[] };
 
-/** Strip characters that carry meaning in a PostgREST `or` filter or an ilike pattern. */
-const term = (q: string) => q.replace(/[,()*%_\\:."']/g, " ").trim().slice(0, 60);
-
 /** The 50 newest users, optionally matching `q` in name, email or phone. */
 export async function loadAdminUsers(q: string): Promise<AdminUserRow[]> {
   const sb = await createServerSupabase();
   let query = sb.from("users").select("id, full_name, email, phone, status, created_at, user_roles(roles(key))")
     .order("created_at", { ascending: false }).limit(50);
-  const t = term(q);
-  if (t) query = query.or(`full_name.ilike.*${t}*,email.ilike.*${t}*,phone.ilike.*${t}*`);
+  const filter = userSearchFilter(q);
+  if (filter) query = query.or(filter);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return ((data ?? []) as unknown as RawUser[]).map((u) => ({

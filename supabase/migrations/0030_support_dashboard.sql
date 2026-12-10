@@ -161,9 +161,9 @@ begin
     'bookings_30d', (select jsonb_build_object(
         'total', count(*),
         'confirmed', count(*) filter (where status in ('confirmed', 'completed')),
-        'cancelled', count(*) filter (where status in ('cancelled', 'rejected'))) from public.bookings where created_at >= since),
+        'cancelled', count(*) filter (where status in ('cancelled', 'rejected'))) from public.bookings where created_at >= since and not is_test),
     'orders_30d', (select jsonb_build_object(
-        'total', count(*), 'completed', count(*) filter (where status = 'completed')) from public.service_orders where created_at >= since),
+        'total', count(*), 'completed', count(*) filter (where status = 'completed')) from public.service_orders where created_at >= since and not is_test),
     'collected', (select coalesce(sum(p.amount), 0) - coalesce((select sum(rf.amount) from public.refunds rf join public.payments p2 on p2.id = rf.payment_id
                     where rf.status = 'sent' and not p2.is_test), 0)
                   from public.payments p where not p.is_test and p.status in ('paid', 'partially_refunded', 'refunded')),

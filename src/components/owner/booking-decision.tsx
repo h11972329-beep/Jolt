@@ -24,16 +24,37 @@ const PAID_BODY: Record<Decision, string> = {
   cancel: "تتحرر التواريخ ويُبلَّغ الضيف بالإلغاء، ويُعاد للضيف المبلغ المدفوع كاملاً.",
 };
 
+// Paid by bank transfer to Jolt (0028): a reason is required and reaches the guest; the refund follows Jolt's check.
+const TRANSFER_BODY: Record<Decision, string> = {
+  confirm: "حوّل الضيف المبلغ إلى Jolt ونتحقق منه. يصبح الحجز مؤكداً ويُبلَّغ الضيف.",
+  reject: "تتحرر التواريخ ويصل سببك للضيف، ويُعاد له المبلغ كاملاً بعد التحقق من التحويل.",
+  cancel: "تتحرر التواريخ ويصل سببك للضيف، ويُعاد له المبلغ كاملاً.",
+};
+
+type Props = {
+  bookingId: string; status: BookingStatus; paymentStatus: string;
+  /** Paid by bank transfer: the reason is required, and cancelling closes 2 hours before check-in. */
+  transfer?: boolean;
+  /** ISO time after which the owner can no longer cancel (check-in − 2 h); bank transfer only. */
+  cancelUntil?: string;
+};
+
 /** Accept / reject an open request, or cancel a confirmed booking; each asks first. */
-export function BookingDecision({ bookingId, status, paymentStatus }: { bookingId: string; status: BookingStatus; paymentStatus: string }) {
+export function BookingDecision({ bookingId, status, paymentStatus, transfer = false, cancelUntil }: Props) {
   const paid = paymentStatus !== "unpaid";
-  const body = (d: Decision) => (paid ? PAID_BODY[d] : COPY[d].body);
+  const body = (d: Decision) => (transfer ? TRANSFER_BODY[d] : paid ? PAID_BODY[d] : COPY[d].body);
+  const [loadedAt] = useState(() => Date.now());
+  const tooLate = transfer && !!cancelUntil && Date.parse(cancelUntil) <= loadedAt;
   const router = useRouter();
   const [open, setOpen] = useState<Decision | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const choices: Decision[] = status === "pending_approval" ? ["confirm", "reject"] : status === "confirmed" ? ["cancel"] : [];
+  const choices: Decision[] = status === "pending_approval" ? ["confirm", "reject"] : status === "confirmed" && !tooLate ? ["cancel"] : [];
+  const reasonMissing = transfer && open !== null && open !== "confirm" && note.trim() === "";
+  if (status === "confirmed" && tooLate) {
+    return <p className="rounded-control bg-canvas px-3 py-2 text-sm text-muted">لا يمكن الإلغاء خلال الساعتين قبل موعد الدخول</p>;
+  }
   if (!choices.length) return null;
   function go(d: Decision) {
     start(async () => {
@@ -57,13 +78,13 @@ export function BookingDecision({ bookingId, status, paymentStatus }: { bookingI
               <DialogDescription>{body(open)}</DialogDescription>
               {COPY[open].note && (
                 <div>
-                  <Label htmlFor="decision-note">ملاحظة للضيف (اختياري)</Label>
-                  <Textarea id="decision-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <Label htmlFor="decision-note">{transfer ? "سبب الإلغاء (يصل للضيف)" : "ملاحظة للضيف (اختياري)"}</Label>
+                  <Textarea id="decision-note" rows={2} maxLength={500} required={transfer} value={note} onChange={(e) => setNote(e.target.value)} />
                 </div>
               )}
               {error && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
               <div className="flex gap-2">
-                <Button onClick={() => go(open)} loading={pending} variant={open === "confirm" ? "primary" : "danger"}>{COPY[open].button}</Button>
+                <Button onClick={() => go(open)} loading={pending} disabled={reasonMissing} variant={open === "confirm" ? "primary" : "danger"}>{COPY[open].button}</Button>
                 <Button variant="ghost" onClick={() => setOpen(null)}>تراجع</Button>
               </div>
             </div>

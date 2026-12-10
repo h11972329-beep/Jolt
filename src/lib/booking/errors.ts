@@ -20,6 +20,8 @@ const MESSAGES: Record<string, string> = {
   NOTES_TOO_LONG: "الملاحظات 500 حرف كحد أقصى",
   BAD_TRANSITION: "تغيّرت حالة الحجز، حدّث الصفحة",
   NOT_FOUND: "الحجز غير موجود",
+  REASON_REQUIRED: "اكتب سبب الإلغاء ليصل للضيف",
+  TOO_LATE_TO_CANCEL: "لا يمكن الإلغاء خلال الساعتين قبل موعد الدخول",
 };
 const CODE = new RegExp(`\\b(${Object.keys(MESSAGES).sort((a, b) => b.length - a.length).join("|")})\\b`);
 

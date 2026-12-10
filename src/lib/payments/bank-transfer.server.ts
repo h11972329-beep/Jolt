@@ -144,3 +144,16 @@ export async function receiptSignedUrl(path: string, storage?: ReceiptStorage): 
     return null;
   }
 }
+
+/** The current receipt of a booking's bank transfer (service role). Callers check the booking is the reader's first. */
+export async function receiptPathForBooking(bookingId: string): Promise<string | null> {
+  try {
+    const sb = createAdminSupabase();
+    const { data } = await sb.from("transfer_receipts").select("file_path, payments!inner(booking_id, gateway)")
+      .eq("payments.booking_id", bookingId).eq("payments.gateway", "bank_transfer").eq("superseded", false)
+      .order("created_at", { ascending: false }).limit(1);
+    return (data as { file_path: string }[] | null)?.[0]?.file_path ?? null;
+  } catch {
+    return null;
+  }
+}

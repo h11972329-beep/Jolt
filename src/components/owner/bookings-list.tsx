@@ -6,10 +6,13 @@ import { formatSAR } from "@/lib/money";
 import { formatClock, formatStayRange, maskPhone, nightsLabel } from "@/lib/booking/stay";
 import { formatDateAr } from "@/lib/dates";
 import type { BookingStatus } from "@/lib/status";
+import { Countdown } from "@/components/orders/countdown";
 
 export type OwnerBookingRow = {
   id: string; reference: string; status: BookingStatus; checkIn: string; checkOut: string; nights: number; total: number;
   guestName: string | null; phone: string | null; source: "web" | "owner_manual"; periodName: string | null;
+  /** Bank transfer: the end of the owner's 25-minute window (null otherwise). */
+  ownerRespondBy?: string | null;
 };
 
 /** The owner's bookings: open requests first (the loader sorts), one card per booking. */
@@ -25,6 +28,9 @@ export function BookingsList({ rows, query, empty = "لا حجوزات في هذ
               <div className="flex flex-wrap items-center gap-2">
                 {r.status === "pending_approval" ? <Badge tone="amber">بانتظار ردك</Badge> : <StatusBadge kind="booking" status={r.status} />}
                 {r.source === "owner_manual" && <Badge tone="gray">يدوي</Badge>}
+                {r.status === "pending_approval" && r.ownerRespondBy && (
+                  <Badge tone="blue"><span>تحويل بنكي</span><Countdown until={r.ownerRespondBy} expiredLabel="يتأكد الآن" /></Badge>
+                )}
                 <span dir="ltr" className="text-xs font-medium text-muted">{r.reference}</span>
               </div>
               <p className="font-semibold text-ink">

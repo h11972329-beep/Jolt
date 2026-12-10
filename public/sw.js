@@ -55,3 +55,48 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "clear-cache") event.waitUntil(clearPages());
 });
+
+/** Web Push from Jolt's sender: { title, body, url, id }. */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "Jolt";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" && data.body ? data.body : "لديك تحديث جديد في Jolt.",
+      dir: "rtl",
+      lang: "ar",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: typeof data.id === "string" ? data.id : undefined,
+      data: { url: typeof data.url === "string" ? data.url : "/" },
+    }),
+  );
+});
+
+/** Opens the notification's page in an existing Jolt tab when there is one. Only Jolt's own pages. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const raw = (event.notification.data && event.notification.data.url) || "/";
+  let target = new URL("/", self.location.origin).href;
+  try {
+    const u = new URL(raw, self.location.origin);
+    if (u.origin === self.location.origin) target = u.href;
+  } catch {
+    // keep the home page
+  }
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (tabs) => {
+      const tab = tabs.find((c) => new URL(c.url).origin === self.location.origin);
+      if (tab) {
+        await tab.navigate(target).catch(() => {});
+        return tab.focus();
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});

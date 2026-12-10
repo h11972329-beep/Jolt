@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { logOut } from "@/app/(auth)/actions";
 import { LogoutForm } from "@/components/app/logout-form";
+import { NotificationBell } from "@/components/app/notification-bell";
 import type { Area } from "@/lib/auth/roles";
 
 const AREA: Record<Area, { label: string; tone: BadgeTone }> = {
@@ -25,6 +26,7 @@ export function AppShell({ area, name, nav, children }: { area: Area; name: stri
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="hidden truncate text-sm font-medium text-ink sm:inline">{name}</span>
             <Badge tone={a.tone}>{a.label}</Badge>
+            <NotificationBell area={area} />
             {area !== "admin" && (
               <Link href={`/${area}/support`} aria-label="الدعم" className="inline-flex size-9 items-center justify-center rounded-control text-ink hover:bg-ink/5">
                 <LifeBuoy className="size-5" aria-hidden />

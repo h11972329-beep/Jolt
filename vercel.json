@@ -1,1 +1,6 @@
-{"crons": [{"path": "/api/cron/refunds", "schedule": "*/10 * * * *"}, {"path": "/api/cron/outbox", "schedule": "*/5 * * * *"}]}
+{
+  "crons": [
+    { "path": "/api/cron/outbox", "schedule": "0 5 * * *" },
+    { "path": "/api/cron/refunds", "schedule": "30 5 * * *" }
+  ]
+}

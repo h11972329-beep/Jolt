@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   OTP_RATE_LIMIT: "طلبت رموزاً كثيرة، حاول بعد 15 دقيقة",
   TOO_MANY_REQUESTS: "لديك 3 طلبات مفتوحة، انتظر رد المالك",
   PHONE_INVALID: "رقم جوال سعودي يبدأ بـ 05",
+  EMAIL_INVALID: "اكتب بريداً إلكترونياً صحيحاً",
   NAME_INVALID: "اكتب اسمك",
   GUESTS_INVALID: "عدد الضيوف أكبر من سعة الشاليه",
   NOTES_TOO_LONG: "الملاحظات 500 حرف كحد أقصى",

@@ -33,7 +33,7 @@ export function BookingPanel(props: PanelProps) {
   const [periodId, setPeriodId] = useState<string | null>(periods[0]?.id ?? null);
   const [quote, setQuote] = useState<QuoteResult | null>(null);
   const [quoting, startQuote] = useTransition();
-  const [guest, setGuest] = useState({ name: "", phone: "", guests: "", notes: "", otp: "" });
+  const [guest, setGuest] = useState({ name: "", email: "", phone: "", guests: "", notes: "", otp: "" });
   const [otp, otpAction, sendingOtp] = useActionState<OtpState, FormData>(sendOtpAction.bind(null, propertyId), { ok: false });
   const [req, reqAction, sending] = useActionState<RequestState, FormData>(submitRequestAction.bind(null, propertyId), { ok: false });
   // The last code that did go out: a later failed resend shows its message but keeps the code field.
@@ -110,7 +110,11 @@ export function BookingPanel(props: PanelProps) {
           <Field inputOwnsError id="g-name" label="الاسم" error={errors.name}>
             <Input id="g-name" name="name" autoComplete="name" value={guest.name} onChange={set("name")} error={errors.name} />
           </Field>
-          <Field inputOwnsError id="g-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الحجز">
+          <Field inputOwnsError id="g-email" label="البريد الإلكتروني" error={errors.email} hint="يصلك عليه رمز التحقق وتحديثات حجزك">
+            <Input id="g-email" name="email" type="email" inputMode="email" dir="ltr" autoComplete="email" placeholder="name@example.com"
+              className="text-end" value={guest.email} onChange={set("email")} error={errors.email} />
+          </Field>
+          <Field inputOwnsError id="g-phone" label="رقم الجوال" error={errors.phone} hint="للتواصل فقط">
             <Input id="g-phone" name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05XXXXXXXX"
               className="text-end" value={guest.phone} onChange={set("phone")} error={errors.phone} />
           </Field>
@@ -123,7 +127,7 @@ export function BookingPanel(props: PanelProps) {
 
           {sent ? (
             <>
-              <Field inputOwnsError id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
+              <Field inputOwnsError id="g-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى بريدك ${sent.sentTo}`}>
                 <Input id="g-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
                   className="text-center tracking-[0.4em]" value={guest.otp} onChange={set("otp")} error={errors.otp} />
               </Field>

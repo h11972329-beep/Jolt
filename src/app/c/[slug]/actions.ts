@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { createPublicSupabase } from "@/lib/supabase/public";
 import { bookingErrorMessage } from "@/lib/booking/errors";
-import { maskPhone } from "@/lib/booking/stay";
+import { parseGuestEmail } from "@/lib/notifications/guest-email";
+import { sendGuestCode } from "@/lib/notifications/guest-otp.server";
 import { parseGuest, parseOtp, parseSelection, type Selection } from "@/lib/booking/schemas";
 import { bookingPayMode } from "@/lib/payments/available";
 import { openBankTransfer } from "@/lib/payments/bank-transfer.server";
@@ -32,8 +33,8 @@ export async function quoteStay(propertyId: string, sel: Selection): Promise<Quo
   return { ok: true, nights: row.nights, subtotal: Number(row.subtotal) };
 }
 
-type Field = "name" | "phone" | "guests" | "notes" | "otp" | "check_in" | "check_out" | "period_id";
-export type OtpState = { ok: boolean; phone?: string; sentAt?: number; message?: string; errors?: Partial<Record<Field | "form", string>> };
+type Field = "name" | "email" | "phone" | "guests" | "notes" | "otp" | "check_in" | "check_out" | "period_id";
+export type OtpState = { ok: boolean; sentTo?: string; sentAt?: number; message?: string; errors?: Partial<Record<Field | "form", string>> };
 export type RequestState = { ok: boolean; message?: string; errors?: Partial<Record<Field | "form", string>> };
 
 /** Capacity of a bookable chalet (anon sees active ones only), or null. */
@@ -49,10 +50,13 @@ export async function sendOtpAction(propertyId: string, _prev: OtpState, fd: For
   const max = await maxGuestsOf(sb, propertyId);
   if (max === null) return { ok: false, message: bookingErrorMessage("BOOKINGS_CLOSED") };
   const guest = parseGuest(fd, max);
-  if (!guest.ok) return { ok: false, errors: guest.errors };
-  const { error } = await sb.rpc("request_otp", { p_phone: guest.data.phone });
-  if (error) return { ok: false, message: bookingErrorMessage(error.message) };
-  return { ok: true, phone: maskPhone(guest.data.phone), sentAt: Date.now() };
+  const email = parseGuestEmail(String(fd.get("email") ?? ""));
+  if (!guest.ok || !email) {
+    return { ok: false, errors: { ...(guest.ok ? {} : guest.errors), ...(email ? {} : { email: bookingErrorMessage("EMAIL_INVALID") }) } };
+  }
+  const sent = await sendGuestCode(sb, email, guest.data.phone);
+  if (!sent.ok) return { ok: false, message: sent.message };
+  return { ok: true, sentTo: sent.sentTo, sentAt: Date.now() };
 }
 
 export async function submitRequestAction(propertyId: string, _prev: RequestState, fd: FormData): Promise<RequestState> {

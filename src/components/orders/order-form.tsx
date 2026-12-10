@@ -33,7 +33,7 @@ const noop = async (s: OrderOtpState) => s;
 export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendOtp, onlineAvailable = false }: Props) {
   const online = onlineAvailable && service.accepts_online;
   const [method, setMethod] = useState<"cash" | "online">(service.accepts_cash ? "cash" : "online");
-  const [values, setValues] = useState({ date: dateMin, time: dateMin === today ? "now" : "16:00", name: "", phone: "", otp: "", notes: "" });
+  const [values, setValues] = useState({ date: dateMin, time: dateMin === today ? "now" : "16:00", name: "", email: "", phone: "", otp: "", notes: "" });
   const [placed, placeAction, placing] = useActionState<OrderState, FormData>(place, { ok: false });
   const [otp, otpAction, sendingOtp] = useActionState<OrderOtpState, FormData>(sendOtp ?? noop, { ok: false });
   const [sent, setSent] = useState<OrderOtpState | null>(null);
@@ -100,7 +100,11 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
           <Field inputOwnsError id="o-name" label="الاسم" error={errors.name}>
             <Input id="o-name" name="name" autoComplete="name" value={values.name} onChange={set("name")} error={errors.name} />
           </Field>
-          <Field inputOwnsError id="o-phone" label="رقم الجوال" error={errors.phone} hint="يصلك عليه رمز التحقق ورابط متابعة الطلب">
+          <Field inputOwnsError id="o-email" label="البريد الإلكتروني" error={errors.email} hint="يصلك عليه رمز التحقق وتحديثات طلبك">
+            <Input id="o-email" name="email" type="email" inputMode="email" dir="ltr" autoComplete="email" placeholder="name@example.com" className="text-end"
+              value={values.email} onChange={set("email")} error={errors.email} />
+          </Field>
+          <Field inputOwnsError id="o-phone" label="رقم الجوال" error={errors.phone} hint="للتواصل فقط">
             <Input id="o-phone" name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05XXXXXXXX" className="text-end"
               value={values.phone} onChange={set("phone")} error={errors.phone} />
           </Field>
@@ -117,7 +121,7 @@ export function OrderForm({ service, mode, today, dateMin, dateMax, place, sendO
       </dl>
 
       {mode === "qr" && sent && (
-        <Field inputOwnsError id="o-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى ${sent.phone}`}>
+        <Field inputOwnsError id="o-otp" label="رمز التحقق" error={errors.otp} hint={`أرسلنا رمزاً من 6 أرقام إلى بريدك ${sent.sentTo}`}>
           <Input id="o-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
             className="text-center tracking-[0.4em]" value={values.otp} onChange={set("otp")} error={errors.otp} />
         </Field>

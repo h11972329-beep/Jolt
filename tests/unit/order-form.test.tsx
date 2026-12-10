@@ -16,7 +16,7 @@ const base = { today: "2027-03-03", dateMin: "2027-03-03", dateMax: "2027-03-17"
 test("cash is the only usable method; online shows «قريباً»; the total adds the delivery fee", () => {
   render(<OrderForm service={svc} mode="qr" sendOtp={otp} {...base} />);
   expect(screen.getByLabelText(/نقداً/)).toBeChecked();
-  expect(screen.getByLabelText(/إلكتروني/)).toBeDisabled();
+  expect(screen.getByLabelText(/دفع إلكتروني/)).toBeDisabled();
   expect(screen.getByText(/قريباً/)).toBeInTheDocument();
   expect(screen.getByText("350 ر.س")).toBeInTheDocument();
 });
@@ -31,10 +31,13 @@ test("the QR path asks for name, phone and a code; the booking path does not", (
   const { unmount } = render(<OrderForm service={svc} mode="qr" sendOtp={otp} {...base} />);
   expect(screen.getByLabelText("الاسم")).toBeInTheDocument();
   expect(screen.getByLabelText("رقم الجوال")).toBeInTheDocument();
+  expect(screen.getByLabelText("البريد الإلكتروني")).toHaveAttribute("type", "email");
+  expect(screen.getByText(/للتواصل فقط/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "أرسل رمز التحقق" })).toBeInTheDocument();
   unmount();
   render(<OrderForm service={svc} mode="booking" {...base} />);
   expect(screen.queryByLabelText("الاسم")).toBeNull();
+  expect(screen.queryByLabelText("البريد الإلكتروني")).toBeNull();
   expect(screen.getByRole("button", { name: "أرسل الطلب" })).toBeInTheDocument();
 });
 
@@ -64,4 +67,11 @@ test("the order form lets online be chosen only when online payments are availab
   render(<OrderForm service={{ ...svc, accepts_cash: false }} mode="booking" onlineAvailable {...base} />);
   expect(screen.getByLabelText(/دفع إلكتروني/)).toBeChecked();
   expect(screen.queryByLabelText(/نقداً/)).toBeNull();
+});
+
+test("after sending, the QR form says where the code went", async () => {
+  const sent = async () => ({ ok: true, sentTo: "s•••@example.com", sentAt: Date.now() });
+  render(<OrderForm service={svc} mode="qr" sendOtp={sent} {...base} />);
+  fireEvent.click(screen.getByRole("button", { name: "أرسل رمز التحقق" }));
+  expect(await screen.findByText(/s•••@example.com/)).toBeInTheDocument();
 });

@@ -1,7 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { createPublicSupabase } from "@/lib/supabase/public";
-import { maskPhone } from "@/lib/booking/stay";
+import { bookingErrorMessage } from "@/lib/booking/errors";
+import { parseGuestEmail } from "@/lib/notifications/guest-email";
+import { sendGuestCode } from "@/lib/notifications/guest-otp.server";
 import { parseOtp } from "@/lib/booking/schemas";
 import { orderErrorMessage } from "@/lib/orders/errors";
 import { paymentsAvailable } from "@/lib/payments/available";
@@ -13,14 +15,17 @@ const UNAVAILABLE = "الخدمة غير متاحة الآن، حاول لاحق
 
 export async function sendOrderOtp(_prev: OrderOtpState, fd: FormData): Promise<OrderOtpState> {
   const contact = parseContact(fd);
-  if (!contact.ok) return { ok: false, errors: contact.errors };
+  const email = parseGuestEmail(String(fd.get("email") ?? ""));
+  if (!contact.ok || !email) {
+    return { ok: false, errors: { ...(contact.ok ? {} : contact.errors), ...(email ? {} : { email: bookingErrorMessage("EMAIL_INVALID") }) } };
+  }
   const order = parseOrderRequest(fd);
   if (!order.ok) return { ok: false, errors: order.errors };
   const sb = createPublicSupabase();
   if (!sb) return { ok: false, message: UNAVAILABLE };
-  const { error } = await sb.rpc("request_otp", { p_phone: contact.data.phone });
-  if (error) return { ok: false, message: orderErrorMessage(error.message) };
-  return { ok: true, phone: maskPhone(contact.data.phone), sentAt: Date.now() };
+  const sent = await sendGuestCode(sb, email, contact.data.phone);
+  if (!sent.ok) return { ok: false, message: sent.message };
+  return { ok: true, sentTo: sent.sentTo, sentAt: Date.now() };
 }
 
 export async function placeQrOrder(propertyId: string, _prev: OrderState, fd: FormData): Promise<OrderState> {

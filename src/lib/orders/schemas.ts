@@ -56,6 +56,6 @@ export function parseContact(fd: FormData): Parsed<"name" | "phone", Contact> {
   return run(schema, { name: str(fd.get("name")), phone: str(fd.get("phone")) });
 }
 
-type FormField = Field | "name" | "phone" | "otp" | "form";
+type FormField = Field | "name" | "email" | "phone" | "otp" | "form";
 export type OrderState = { ok: boolean; message?: string; errors?: Partial<Record<FormField, string>> };
-export type OrderOtpState = OrderState & { phone?: string; sentAt?: number };
+export type OrderOtpState = OrderState & { sentTo?: string; sentAt?: number };

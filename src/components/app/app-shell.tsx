@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { LifeBuoy, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,11 @@ export function AppShell({ area, name, nav, children }: { area: Area; name: stri
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="hidden truncate text-sm font-medium text-ink sm:inline">{name}</span>
             <Badge tone={a.tone}>{a.label}</Badge>
+            {area !== "admin" && (
+              <Link href={`/${area}/support`} aria-label="الدعم" className="inline-flex size-9 items-center justify-center rounded-control text-ink hover:bg-ink/5">
+                <LifeBuoy className="size-5" aria-hidden />
+              </Link>
+            )}
             <LogoutForm action={logOut}>
               <Button type="submit" variant="ghost" size="sm" aria-label="تسجيل الخروج">
                 <LogOut aria-hidden /> <span className="hidden sm:inline">خروج</span>

@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { as, createUser, db, expectDenied, expectError } from "./helpers";
+import { as, asService, createUser, db, expectDenied, expectError } from "./helpers";
 import { completeProvider, draftProvider, insertBooking, premiumOwnerWithEnabledService, type Market } from "./fixtures";
 
 let c: pg.Client;
@@ -15,7 +15,7 @@ const phone = () => `05${String(Date.now() % 1e6).padStart(6, "0")}${String(n++ 
 const inHours = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
 
 async function otp(p: string): Promise<string> {
-  await as(c, null, () => c.query("select public.request_otp($1)", [p]));
+  await asService(c, () => c.query("select public.request_otp($1)", [p]));
   return (await c.query("select payload->>'code' code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1", [p])).rows[0].code;
 }
 

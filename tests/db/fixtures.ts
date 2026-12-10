@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { randomUUID } from "node:crypto";
-import { as } from "./helpers";
+import { as, asService } from "./helpers";
 
 let seq = 0;
 
@@ -107,9 +107,9 @@ let fixturePhone = 30000000 + (Date.now() % 60000000);
 /** A fresh guest phone number (05xxxxxxxx). */
 export const guestPhone = () => `05${String(fixturePhone++).padStart(8, "0")}`;
 
-/** Requests an OTP for `phone` as anon and returns the plain code from the outbox. */
+/** Requests an OTP for `phone` as the server and returns the plain code from the outbox. */
 export async function guestOtp(c: pg.Client, phone: string): Promise<string> {
-  await as(c, null, () => c.query("select public.request_otp($1)", [phone]));
+  await asService(c, () => c.query("select public.request_otp($1)", [phone]));
   return (await c.query("select payload->>'code' code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1",
     [phone])).rows[0].code;
 }

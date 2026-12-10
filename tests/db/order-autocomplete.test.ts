@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { as, createUser, db, expectError } from "./helpers";
+import { as, asService, createUser, db, expectError } from "./helpers";
 import { premiumOwnerWithEnabledService, type Market } from "./fixtures";
 
 let c: pg.Client;
@@ -15,7 +15,7 @@ const phone = () => `05${String(Date.now() % 1e6).padStart(6, "0")}${String(n++ 
 
 async function order(m: Market): Promise<string> {
   const p = phone();
-  await as(c, null, () => c.query("select public.request_otp($1)", [p]));
+  await asService(c, () => c.query("select public.request_otp($1)", [p]));
   const code = (await c.query("select payload->>'code' code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1", [p])).rows[0].code;
   const { rows } = await as(c, null, () => c.query("select * from public.create_service_order_qr($1, $2, $3, 'cash', 'سارة', $4, $5, null)",
     [m.prop, m.serviceId, new Date(Date.now() + 3600e3).toISOString(), p, code]));

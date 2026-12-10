@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { as, asService, createUser, db, expectError } from "./helpers";
+import { as, asService, createUser, db, expectDenied, expectError } from "./helpers";
 import { completeProperty, insertBooking } from "./fixtures";
 
 let c: pg.Client;
@@ -35,7 +35,7 @@ async function activeProperty(owner: string, opts: { unit?: "night" | "period" }
 const anon = <T>(fn: () => Promise<T>) => as(c, null, fn);
 const readOtp = async (phone: string): Promise<string> =>
   (await c.query("select payload->>'code' as code from public.notifications where phone = $1 and type = 'otp' order by created_at desc limit 1", [phone])).rows[0].code;
-const requestOtp = (phone: string) => anon(() => c.query("select public.request_otp($1)", [phone]));
+const requestOtp = (phone: string) => asService(c, () => c.query("select public.request_otp($1)", [phone]));
 
 type Req = { reference: string | null; tracking_token: string | null; error: string | null };
 async function book(id: string, inDate: string, outDate: string | null, opts: { phone?: string; code?: string; period?: string } = {}): Promise<Req> {
@@ -112,6 +112,11 @@ test("quote_stay prices nights from the calendar and refuses bad stays", async (
   await expectError(pq(other), "PERIOD_INVALID");
 });
 
+test("the old SMS code request is closed to visitors and signed-in users (only the server may call it)", async () => {
+  await expectDenied(anon(() => c.query("select public.request_otp($1)", [newPhone()])));
+  await expectDenied(as(c, await createUser(c, { role: "owner" }), () => c.query("select public.request_otp($1)", [newPhone()])));
+});
+
 test("request_otp validates the phone, rate-limits, and keeps codes away from anon", async () => {
   await expectError(requestOtp("12345"), "PHONE_INVALID");
   const phone = newPhone();
@@ -131,9 +136,9 @@ test("request_otp: two sends racing for one phone cannot pass the limit together
   const other = await db();
   try {
     await c.query("begin");
-    await c.query("set local role anon");
+    await c.query("set local role service_role");
     await c.query("select public.request_otp($1)", [phone]);
-    const second = as(other, null, () => other.query("select public.request_otp($1)", [phone]));
+    const second = asService(other, () => other.query("select public.request_otp($1)", [phone]));
     await new Promise((r) => setTimeout(r, 300));
     await c.query("commit");
     await expectError(second, "OTP_RATE_LIMIT");

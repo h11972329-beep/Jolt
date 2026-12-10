@@ -22,7 +22,7 @@ import { refreshTarget } from "@/lib/payments/service.server";
 import { bookingPayMode, joltBank, paymentsAvailable } from "@/lib/payments/available";
 import { TransferCard, type TransferStage } from "@/components/payments/transfer-card";
 import { RefundIbanForm } from "@/components/payments/refund-iban-form";
-import { receiptUploadOpen } from "@/lib/payments/transfer";
+import { paidToOwnerNote, receiptUploadOpen } from "@/lib/payments/transfer";
 import { applyTransferWindows, openBankTransfer } from "@/lib/payments/bank-transfer.server";
 import type { PaymentSummary } from "@/lib/payments/copy";
 import type { Tracking } from "@/lib/booking/tracking.server";
@@ -122,7 +122,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
           {t.guest_name && <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted">باسم</dt><dd className="text-ink">{t.guest_name}{t.guests_count ? ` · ${t.guests_count} ضيوف` : ""}</dd></div>}
           <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted">المبلغ</dt><dd className="font-bold text-ink">{formatSAR(Number(t.total))}</dd></div>
         </dl>
-        {!showPayment && <p className="mt-2 text-xs text-muted">المبلغ المتفق عليه يُدفع للمالك مباشرة.</p>}
+        {paidToOwnerNote({ showPayment, transfer }) && <p className="mt-2 text-xs text-muted">المبلغ المتفق عليه يُدفع للمالك مباشرة.</p>}
         {p.lat !== null && p.lng !== null && (
           <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noopener noreferrer"
             className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-jolt hover:underline">

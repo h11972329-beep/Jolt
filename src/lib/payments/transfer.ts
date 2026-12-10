@@ -11,3 +11,9 @@ export function receiptUploadOpen(
   if (t.status === "expired") return paymentStatus === "initiated" && hold > now - 24 * 3600e3;
   return false;
 }
+
+/** Whether the tracking page says the amount is paid to the owner directly: only a cash booking, never one paid
+ *  online or by bank transfer to Jolt. */
+export function paidToOwnerNote(b: { showPayment: boolean; transfer: boolean }): boolean {
+  return !b.showPayment && !b.transfer;
+}

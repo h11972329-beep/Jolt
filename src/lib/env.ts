@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ibanValid, normalizeIban } from "@/lib/iban";
 
 const schema = z
   .object({
@@ -8,11 +9,14 @@ const schema = z
     APP_ENV: z.enum(["development", "production"]).default("development"),
     APP_URL: z.string().url().optional(),
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
-    JOLT_IBAN: z
+    // Jolt's own account for bank-transfer bookings (not secrets: shown to every paying guest).
+    JOLT_BANK_IBAN: z
       .string()
-      .regex(/^SA[0-9]{22}$/, "JOLT_IBAN must be a Saudi IBAN (SA + 22 digits)")
+      .transform(normalizeIban)
+      .refine(ibanValid, "JOLT_BANK_IBAN must be a valid Saudi IBAN")
       .optional(),
-    JOLT_BENEFICIARY_NAME: z.string().min(1).optional(),
+    JOLT_BANK_BENEFICIARY: z.string().trim().min(2).optional(),
+    JOLT_BANK_NAME: z.string().trim().min(2).optional(),
     MOYASAR_SECRET_KEY: z.string().min(1).optional(),
     MOYASAR_PUBLISHABLE_KEY: z.string().min(1).optional(),
     CRON_SECRET: z.string().min(16).optional(),

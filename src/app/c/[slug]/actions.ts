@@ -4,7 +4,8 @@ import { createPublicSupabase } from "@/lib/supabase/public";
 import { bookingErrorMessage } from "@/lib/booking/errors";
 import { maskPhone } from "@/lib/booking/stay";
 import { parseGuest, parseOtp, parseSelection, type Selection } from "@/lib/booking/schemas";
-import { paymentsAvailable } from "@/lib/payments/available";
+import { bookingPayMode } from "@/lib/payments/available";
+import { openBankTransfer } from "@/lib/payments/bank-transfer.server";
 import { startPayment } from "@/lib/payments/service.server";
 
 // Guest actions call the database as anon: every rule (visibility, gates, prices, OTP, limits) lives in the
@@ -65,7 +66,8 @@ export async function submitRequestAction(propertyId: string, _prev: RequestStat
   if (!guest.ok) return { ok: false, errors: guest.errors };
   const code = parseOtp(String(fd.get("otp") ?? ""));
   if (!code) return { ok: false, errors: { otp: "أدخل الرمز المكوّن من 6 أرقام" } };
-  const online = await paymentsAvailable();
+  const mode = await bookingPayMode();
+  const online = mode !== null;
   const { data, error } = await sb.rpc("create_booking_request", {
     p_property: propertyId, p_check_in: sel.data.checkIn, p_check_out: sel.data.checkOut, p_period: sel.data.periodId,
     p_name: guest.data.name, p_phone: guest.data.phone, p_code: code, p_guests: guest.data.guests, p_notes: guest.data.notes,
@@ -74,7 +76,10 @@ export async function submitRequestAction(propertyId: string, _prev: RequestStat
   const row = (data as { reference: string | null; tracking_token: string | null; error: string | null; payment_required: boolean }[] | null)?.[0];
   if (error) return { ok: false, message: bookingErrorMessage(error.message) };
   if (!row || row.error || !row.tracking_token) return { ok: false, message: bookingErrorMessage(row?.error) };
-  if (row.payment_required) {
+  if (row.payment_required && mode === "bank_transfer") {
+    // The 10-minute hold starts now; the tracking page shows Jolt's account and takes the receipt.
+    await openBankTransfer(row.tracking_token);
+  } else if (row.payment_required) {
     // The hold is made; off to Moyasar. If the invoice cannot be created, the tracking page offers «ادفع الآن».
     const pay = await startPayment("booking", row.tracking_token);
     if ("redirectUrl" in pay) redirect(pay.redirectUrl);

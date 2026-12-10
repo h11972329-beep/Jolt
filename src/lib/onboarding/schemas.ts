@@ -140,14 +140,8 @@ export function parsePlan(raw: Record<string, unknown>): Parsed<"plan_id", { pla
 
 // Step 7 — bank account
 /** ISO 13616 mod-97 check. */
-export function ibanValid(iban: string): boolean {
-  if (!/^SA\d{22}$/.test(iban)) return false;
-  const moved = iban.slice(4) + iban.slice(0, 4);
-  const numeric = moved.replace(/[A-Z]/g, (ch) => String(ch.charCodeAt(0) - 55));
-  let rem = 0;
-  for (const d of numeric) rem = (rem * 10 + Number(d)) % 97;
-  return rem === 1;
-}
+export { ibanValid } from "@/lib/iban";
+import { ibanValid } from "@/lib/iban";
 export type BankData = { bankName: string; iban: string; beneficiaryName: string; nationalIdLast4: string };
 export function parseBank(raw: Record<string, unknown>): Parsed<"bank_name" | "iban" | "beneficiary_name" | "national_id_last4", BankData> {
   const schema = z.object({

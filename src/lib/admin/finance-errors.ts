@@ -9,6 +9,9 @@ const MESSAGES: Record<string, string> = {
   BAD_TRANSITION: "تغيّرت الحالة، حدّث الصفحة.",
   AMOUNT_INVALID: "المبلغ غير صحيح.",
   DECISION_INVALID: "طلب غير صالح.",
+  NOT_IN_REVIEW: "تمت مراجعة هذا الإيصال مسبقاً",
+  IBAN_REQUIRED: "لم يُدخل الضيف آيبانه بعد.",
+  REASON_REQUIRED: "اكتب سبب الرفض.",
 };
 
 /** The admin-facing message for a finance RPC error (its message is the code). */

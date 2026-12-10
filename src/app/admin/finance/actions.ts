@@ -80,3 +80,32 @@ export async function recordReceivable(_prev: ActState, fd: FormData): Promise<A
   try { amount = toHalalas(field(fd, "amount")); } catch { return { ok: false, message: "المبلغ غير صحيح." }; }
   return call("admin_record_receivable_payment", { p_provider: id, p_amount: amount, p_reference: field(fd, "reference") }, "سُجّل السداد.");
 }
+
+const CONFIRM_DONE: Record<string, string> = {
+  paid: "تم تأكيد الدفع",
+  underpaid: "المبلغ ناقص: أُلغي الحجز وأُنشئ استرداد",
+  refunded: "تم التأكيد وأُنشئ الاسترداد",
+  guest_cancelled: "تم التأكيد وأُنشئ الاسترداد",
+};
+
+/** «تأكيد الدفع» on a bank-transfer receipt, with the amount that actually arrived (0028 settles what is owed). */
+export async function confirmTransfer(_prev: ActState, fd: FormData): Promise<ActState> {
+  await requireRole("admin");
+  const id = field(fd, "payment");
+  if (!UUID.test(id)) return BAD;
+  let amount: number;
+  try { amount = toHalalas(field(fd, "received")); } catch { return { ok: false, message: "أدخل المبلغ المستلم" }; }
+  const sb = await createServerSupabase();
+  const { data, error } = await sb.rpc("admin_confirm_transfer", { p_payment: id, p_received: amount, p_reference: field(fd, "reference") || null });
+  if (error) return { ok: false, message: financeErrorMessage(error) };
+  revalidatePath("/admin/finance");
+  return { ok: true, message: CONFIRM_DONE[String(data)] ?? "تم تأكيد الدفع" };
+}
+
+/** «رفض» a receipt: no money arrived (no ledger, no refund); the booking is cancelled before check-in. */
+export async function rejectTransfer(_prev: ActState, fd: FormData): Promise<ActState> {
+  const id = field(fd, "payment"), reason = field(fd, "reason");
+  if (!UUID.test(id)) return BAD;
+  if (!reason) return { ok: false, message: "اكتب سبب الرفض." };
+  return call("admin_reject_transfer", { p_payment: id, p_reason: reason }, "رُفض الإيصال.");
+}

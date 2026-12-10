@@ -9,8 +9,9 @@ import { PayoutsQueue } from "@/components/admin/finance/payouts-queue";
 import { BankAccountsQueue } from "@/components/admin/finance/bank-accounts-queue";
 import { DisputesPanel } from "@/components/admin/finance/disputes-panel";
 import { ManualMoneyForms } from "@/components/admin/finance/manual-money-forms";
+import { TransferReceiptsQueue } from "@/components/admin/finance/transfer-receipts-queue";
 import {
-  markManualRefund, openDispute, payoutAction, recordManualPayment, recordReceivable, resolveDispute, retryRefund, verifyBankAccount,
+  confirmTransfer, markManualRefund, openDispute, rejectTransfer, payoutAction, recordManualPayment, recordReceivable, resolveDispute, retryRefund, verifyBankAccount,
 } from "./actions";
 
 export const metadata: Metadata = { title: "المالية" };
@@ -29,6 +30,10 @@ export default async function AdminFinancePage() {
         <h1 className="text-2xl font-bold text-ink">المالية</h1>
         <Link href="/admin" className="text-sm text-jolt hover:underline">لوحة الإدارة</Link>
       </div>
+      <section aria-labelledby="f-transfers" className={section}>
+        <h2 id="f-transfers" className={h}>إيصالات التحويل</h2>
+        <TransferReceiptsQueue rows={f.transfers} confirm={confirmTransfer} reject={rejectTransfer} />
+      </section>
       <section aria-labelledby="f-payouts" className={section}>
         <h2 id="f-payouts" className={h}>التحويلات للملاك والمزودين</h2>
         <PayoutsQueue rows={f.payouts} act={payoutAction} />

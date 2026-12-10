@@ -23,6 +23,11 @@ const schema = z
     SMS_PROVIDER: z.enum(["unifonic", "msegat", "taqnyat"]).optional(),
     SMS_API_KEY: z.string().min(1).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
+    // e.g. "Jolt <no-reply@your-domain.com>" on a domain verified with the email provider.
+    EMAIL_FROM: z.string().trim().min(3).optional(),
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+    VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+    VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),
     WHATSAPP_TOKEN: z.string().min(1).optional(),
     WHATSAPP_PHONE_ID: z.string().min(1).optional(),
   })

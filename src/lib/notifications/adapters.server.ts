@@ -1,0 +1,69 @@
+import "server-only";
+import webpush from "web-push";
+import { env } from "@/lib/env";
+import { siteUrl } from "@/lib/site-url";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import type { DeliverDeps, OutboxRow, Outcome } from "@/lib/notifications/deliver.server";
+
+export type OutboxIO = {
+  claim(limit: number): Promise<OutboxRow[]>;
+  claimOne(id: string): Promise<OutboxRow | null>;
+  finish(id: string, o: Outcome): Promise<void>;
+  deps: DeliverDeps;
+};
+
+async function sendEmail(to: string, subject: string, html: string, text: string): Promise<"sent" | "skipped"> {
+  const e = env();
+  if (!e.RESEND_API_KEY || !e.EMAIL_FROM) return "skipped";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${e.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: e.EMAIL_FROM, to: [to], subject, html, text }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`email provider ${res.status}`);
+  return "sent";
+}
+
+let vapidReady: boolean | null = null;
+function vapid(): boolean {
+  if (vapidReady !== null) return vapidReady;
+  const e = env();
+  vapidReady = Boolean(e.NEXT_PUBLIC_VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY);
+  if (vapidReady) webpush.setVapidDetails(e.VAPID_SUBJECT ?? siteUrl(), e.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY!);
+  return vapidReady;
+}
+
+/** The real database and providers. */
+export function liveIO(): OutboxIO {
+  const db = createAdminSupabase();
+  const must = <T>(r: { data: T; error: { message: string } | null }): T => {
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
+  };
+  return {
+    claim: async (limit) => must(await db.rpc("claim_notifications", { p_limit: limit })) as OutboxRow[],
+    claimOne: async (id) => ((must(await db.rpc("claim_notification", { p_id: id })) as OutboxRow[])[0] ?? null),
+    finish: async (id, o) => void must(await db.rpc("finish_notification", { p_id: id, p_status: o.status, p_error: o.error })),
+    deps: {
+      sendEmail,
+      sendPush: async (sub, msg) => {
+        try {
+          await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(msg), { TTL: 86_400 });
+          return "ok";
+        } catch (err) {
+          const code = (err as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) return "gone";
+          throw new Error(`push ${code ?? "error"}`);
+        }
+      },
+      pushSubscriptions: async (userId) =>
+        vapid() ? (must(await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId)) ?? []) : [],
+      deleteSubscription: async (id) => void must(await db.from("push_subscriptions").delete().eq("id", id)),
+      guestEmail: async (phone) => (must(await db.rpc("guest_email_for_phone", { p_phone: phone })) as string | null) ?? null,
+      appUrl: siteUrl(),
+      dev: env().APP_ENV === "development",
+      log: (line) => console.info(line),
+    },
+  };
+}

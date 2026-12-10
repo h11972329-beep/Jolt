@@ -170,3 +170,12 @@ export async function payTarget(c: pg.Client, purpose: "booking" | "service_orde
     return { payment, result };
   });
 }
+
+/** A booking waiting for a bank transfer: paidReadyBooking, then open_bank_transfer as service_role (10-minute hold). */
+export async function bankTransferBooking(c: pg.Client, opts: { mode?: "instant" | "request" } = {}): Promise<ReadyBooking & { payment: string }> {
+  const { asService } = await import("./helpers");
+  const b = await paidReadyBooking(c, opts);
+  const payment = await asService(c, async () =>
+    (await c.query("select payment_id from public.open_bank_transfer($1)", [b.token])).rows[0].payment_id as string);
+  return { ...b, payment };
+}

@@ -12,6 +12,8 @@ const BY_CODE: Record<string, string> = {
   over_email_send_rate_limit: RATE,
   weak_password: PASSWORD_RULE,
   email_address_invalid: "البريد الإلكتروني غير صحيح",
+  // Suspended accounts are also banned in Auth (admin «إيقاف»).
+  user_banned: "تم إيقاف حسابك، تواصل مع Jolt",
   // Supabase's built-in mailer only reaches project members until a mail provider is set up.
   email_address_not_authorized: "تعذر إرسال رسالة التأكيد إلى هذا البريد، تواصل مع Jolt",
 };

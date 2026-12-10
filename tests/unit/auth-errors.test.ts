@@ -13,6 +13,7 @@ test.each([
   [{ code: "unexpected_failure", message: "Database error saving new user: SIGNUP_CLOSED" }, "التسجيل مغلق حالياً"],
   [{ code: "email_address_invalid" }, "البريد الإلكتروني غير صحيح"],
   [{ code: "email_address_not_authorized" }, "تعذر إرسال رسالة التأكيد إلى هذا البريد، تواصل مع Jolt"],
+  [{ code: "user_banned", status: 400 }, "تم إيقاف حسابك، تواصل مع Jolt"],
   [{ message: "Something English broke" }, "حدث خطأ غير متوقع، حاول مرة أخرى"],
   [{}, "حدث خطأ غير متوقع، حاول مرة أخرى"],
 ])("%j → %s", (err, msg) => {

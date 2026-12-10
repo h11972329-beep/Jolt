@@ -26,7 +26,7 @@ export function AuditList({ rows }: { rows: AuditRow[] }) {
           </div>
           {r.changes.length > 0 && (
             <details className="text-xs">
-              <summary className="cursor-pointer text-muted">{r.changes.length} حقل</summary>
+              <summary className="cursor-pointer text-muted">الحقول المتغيّرة ({r.changes.length})</summary>
               <ul className="mt-2 space-y-1">
                 {r.changes.map((c) => (
                   <li key={c.key} className="grid grid-cols-[auto_1fr] gap-2 rounded-control bg-canvas px-2 py-1">

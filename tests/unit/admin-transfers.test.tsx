@@ -54,3 +54,10 @@ test("transfer errors have admin messages", () => {
   expect(financeErrorMessage({ message: "NOT_IN_REVIEW" })).toBe("تمت مراجعة هذا الإيصال مسبقاً");
   expect(financeErrorMessage({ message: "IBAN_REQUIRED" })).toBe("لم يُدخل الضيف آيبانه بعد.");
 });
+
+test("final review: a refund waiting for the guest's IBAN shows the guest's phone to reach them", () => {
+  const r: AdminRefund = { id: "r1", paymentId: "p1", reference: "PAY-1", amount: 1000, reason: "overpaid", status: "pending",
+    gateway: "bank_transfer", at, isTest: false, customerIban: null, customerName: null, guestPhone: "0555555555" };
+  render(<RefundsQueue rows={[r]} retry={act} markManual={act} />);
+  expect(screen.getByText("0555555555")).toBeInTheDocument();
+});

@@ -145,6 +145,9 @@ begin
   for r in select b.id, b.reference, b.tracking_token, p.owner_id
            from public.bookings b join public.properties p on p.id = b.property_id
            where b.status = 'pending_approval' and b.owner_respond_by is not null and b.owner_respond_by <= now()
+             -- only while the transfer is still live (a rejected receipt never confirms a booking)
+             and exists (select 1 from public.payments py where py.booking_id = b.id and py.gateway = 'bank_transfer'
+                                                          and py.status in ('receipt_review', 'paid', 'partially_refunded') and not py.late)
            for update of b skip locked loop
     update public.bookings set status = 'confirmed' where id = r.id;
     insert into public.notifications (phone, type, channel, payload)

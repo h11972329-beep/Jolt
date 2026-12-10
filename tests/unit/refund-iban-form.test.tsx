@@ -25,3 +25,8 @@ test("the form asks for the IBAN and the name, and shows errors and the saved li
   rerender(<RefundIbanForm save={save} initial={{ ok: false, errors: { iban: "رقم الآيبان غير صحيح" } }} key="e" />);
   expect(screen.getByText("رقم الآيبان غير صحيح")).toBeInTheDocument();
 });
+
+test("final review: invisible direction marks copied from a banking app are ignored", () => {
+  expect(parseRefundIban(fd("‏SA03‎ 8000 0000 6080 1016 7519⁩", "سارة"))).toEqual(
+    { ok: true, iban: "SA0380000000608010167519", name: "سارة" });
+});

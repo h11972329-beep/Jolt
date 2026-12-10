@@ -28,7 +28,7 @@ async function loadTransfers(sb: Awaited<ReturnType<typeof createServerSupabase>
     .select(`id, reference, late, is_test, created_at,
       booking:bookings(reference, stay, total, status, owner_note, property:properties(name), guest:booking_guests(name, phone)),
       receipts:transfer_receipts(file_path, superseded, created_at)`)
-    .eq("gateway", "bank_transfer").eq("status", "receipt_review").limit(100);
+    .eq("gateway", "bank_transfer").eq("status", "receipt_review").order("created_at").limit(100);
   const rows = ((data ?? []) as unknown as TransferRaw[]).filter((p) => p.booking);
   const out = await Promise.all(rows.map(async (p) => {
     const b = p.booking!;
@@ -49,7 +49,7 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
   const [payments, refunds, payouts, banks, disputes, receivables, transfers] = await Promise.all([
     sb.from("payments").select("id, reference, purpose, gateway, status, amount, fee_amount, is_test, gateway_note, created_at")
       .or("status.neq.initiated,gateway_note.not.is.null").order("created_at", { ascending: false }).limit(100),
-    sb.from("refunds").select("id, payment_id, amount, reason, status, created_at, customer_iban, customer_name, payment:payments(reference, gateway, is_test)")
+    sb.from("refunds").select("id, payment_id, amount, reason, status, created_at, customer_iban, customer_name, payment:payments(reference, gateway, is_test, booking:bookings(guest:booking_guests(phone)))")
       .in("status", ["pending", "failed"]).order("created_at").limit(100),
     sb.from("payouts").select("id, beneficiary_type, beneficiary_id, amount, status, bank_reference, bank_account_snapshot, is_test, created_at")
       .in("status", ["pending", "approved"]).order("created_at").limit(100),
@@ -94,7 +94,8 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
       const py = one(r.payment);
       return { id: r.id, paymentId: r.payment_id, reference: py?.reference ?? "—", amount: Number(r.amount), reason: r.reason,
         status: r.status as AdminRefund["status"], gateway: py?.gateway ?? "moyasar", at: r.created_at, isTest: !!py?.is_test,
-        customerIban: r.customer_iban, customerName: r.customer_name };
+        customerIban: r.customer_iban, customerName: r.customer_name,
+        guestPhone: (py as { booking?: { guest?: { phone?: string } | null } | null } | null)?.booking?.guest?.phone ?? null };
     }),
     payouts: (payouts.data ?? []).map((p) => ({ id: p.id, beneficiary: name.get(p.beneficiary_id) ?? "—", amount: Number(p.amount),
       status: p.status as AdminPayout["status"], iban: (p.bank_account_snapshot as { iban?: string } | null)?.iban ?? null,

@@ -121,7 +121,14 @@ export async function submitReceipt(token: string, file: File, deps?: Deps):
   } catch {
     return { ok: false, error: FAILED };
   }
-  if (!paymentId) return { ok: false, error: ERRORS.NOT_ACCEPTING_RECEIPTS };
+  if (!paymentId) {
+    // No transfer opened yet (opening it failed when the booking was made): open it now, while the hold runs.
+    try {
+      paymentId = (await d.db.openBankTransfer(token)).payment_id;
+    } catch {
+      return { ok: false, error: ERRORS.NOT_ACCEPTING_RECEIPTS };
+    }
+  }
   const path = `${paymentId}/${Date.now()}.${EXT[file.type]}`;
   try {
     await d.storage.upload(path, file);
@@ -155,5 +162,14 @@ export async function receiptPathForBooking(bookingId: string): Promise<string |
     return (data as { file_path: string }[] | null)?.[0]?.file_path ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Applies expiry and the owners' 25-minute windows now (a page load), so nothing waits for the next cron tick. */
+export async function applyTransferWindows(): Promise<void> {
+  try {
+    await createAdminSupabase().rpc("process_transfer_windows");
+  } catch {
+    // best effort: the per-minute job applies them anyway
   }
 }

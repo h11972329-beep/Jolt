@@ -39,10 +39,24 @@ test("removes the file when the RPC refuses, with the Arabic message", async () 
   expect(f.calls.remove).toEqual(f.calls.upload);
 });
 
-test("a bad token or no payment to attach to is refused without upload", async () => {
+test("a bad token is refused without upload", async () => {
   const f = fakes();
   expect((await submitReceipt("x", file("image/png"), f)).ok).toBe(false);
+  expect(f.calls.upload).toHaveLength(0);
+});
+
+test("final review: with no transfer opened yet, the upload opens it first", async () => {
+  const f = fakes();
   f.db.receiptPaymentId = async () => null;
+  f.db.openBankTransfer = async () => ({ payment_id: "p-9", amount: 1, reference: "BK-9", expires_at: new Date().toISOString() });
+  expect(await submitReceipt(token, file("image/png"), f)).toEqual({ ok: true, result: "received" });
+  expect(f.calls.upload[0]).toMatch(/^p-9\//);
+});
+
+test("final review: with no transfer and the hold over, nothing is uploaded", async () => {
+  const f = fakes();
+  f.db.receiptPaymentId = async () => null;
+  f.db.openBankTransfer = async () => { throw new Error("NOT_PAYABLE"); };
   expect(await submitReceipt(token, file("image/png"), f)).toEqual({ ok: false, error: "انتهت مهلة رفع الإيصال لهذا الحجز." });
   expect(f.calls.upload).toHaveLength(0);
 });

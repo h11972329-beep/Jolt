@@ -110,3 +110,13 @@ test("jolt-transfer-windows cron job exists", async () => {
   const { rows } = await c.query("select schedule, command from cron.job where jobname = 'jolt-transfer-windows'");
   expect(rows[0]).toMatchObject({ schedule: "* * * * *" });
 });
+
+test("final review: a booking whose receipt was rejected is never auto-confirmed", async () => {
+  const b = await bankTransferBooking(c);
+  await upload(b.token);
+  await c.query("update public.payments set status = 'failed' where id = $1", [b.payment]);
+  await c.query("update public.bookings set owner_respond_by = now() - interval '1 second' where id = $1", [b.id]);
+  await windows();
+  expect((await booking(b.id)).status).toBe("pending_approval");
+  expect(await notes("booking_confirmed", { phone: b.phone })).toHaveLength(0);
+});

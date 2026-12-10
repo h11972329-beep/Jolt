@@ -230,3 +230,38 @@ test("admin RPCs refuse non-admins", async () => {
   await expectError(as(c, b.owner, () => c.query("select public.admin_confirm_transfer($1, $2, null)", [b.payment, b.amount])), "NOT_ALLOWED");
   await expectError(as(c, b.owner, () => c.query("select public.admin_reject_transfer($1, 'x')", [b.payment])), "NOT_ALLOWED");
 });
+
+test("final review: after the 25 minutes the owner cannot reject, even before the cron runs", async () => {
+  const b = await inWindow();
+  await c.query("update public.bookings set owner_respond_by = now() - interval '30 seconds' where id = $1", [b.id]);
+  await expectError(decide(b.owner, b.id, "reject", "متأخر"), "BAD_TRANSITION");
+  // The refused call rolls back with its transaction; the next window run (cron or page load) confirms it once.
+  await svc("select public.process_transfer_windows()");
+  expect((await booking(b.id)).status).toBe("confirmed");
+  expect(await notes("booking_confirmed", { phone: b.phone })).toHaveLength(1);
+});
+
+test("final review: the guest can cancel right after the 25 minutes, before the cron runs", async () => {
+  const b = await inWindow();
+  await c.query("update public.bookings set owner_respond_by = now() - interval '30 seconds' where id = $1", [b.id]);
+  await svc("select public.guest_cancel_booking($1, false)", [b.token]);
+});
+
+test("final review: a refund that needs the guest's IBAN tells the guest once", async () => {
+  const b = await inWindow();
+  await decide(b.owner, b.id, "reject", "غير متاح");
+  await confirm(b.payment, b.amount + 1000);
+  const n = await notes("refund_iban_needed", { phone: b.phone });
+  expect(n).toHaveLength(1);
+  expect(n[0].payload).toMatchObject({ reference: b.reference, token: b.token });
+  const paid = await confirmedInReview();
+  await confirm(paid.payment, paid.amount);
+  expect(await notes("refund_iban_needed", { phone: paid.phone })).toHaveLength(0);
+});
+
+test("final review: rejecting a receipt on a booking still awaiting the owner cancels it even after check-in", async () => {
+  const b = await inWindow();
+  await c.query("update public.bookings set stay = tstzrange(now() - interval '1 hour', now() + interval '1 day', '[)') where id = $1", [b.id]);
+  await reject(b.payment, "لم يصل التحويل");
+  expect((await booking(b.id)).status).toBe("cancelled");
+});

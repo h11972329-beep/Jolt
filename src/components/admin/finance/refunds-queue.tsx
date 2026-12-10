@@ -8,6 +8,8 @@ export type AdminRefund = {
   gateway: string; at: string; isTest: boolean;
   /** Bank-transfer refunds go to the guest's own account, given on the tracking page. */
   customerIban?: string | null; customerName?: string | null;
+  /** To reach the guest while their IBAN is missing. */
+  guestPhone?: string | null;
 };
 
 const REASON: Record<string, string> = {
@@ -32,7 +34,8 @@ export function RefundsQueue({ rows, retry, markManual }: { rows: AdminRefund[];
           </div>
           {r.gateway === "bank_transfer" && (r.customerIban
             ? <p className="text-sm text-ink">إلى <span dir="ltr" className="font-mono">{r.customerIban}</span> · <span>{r.customerName}</span></p>
-            : <p className="text-sm text-amber-700">بانتظار آيبان الضيف</p>)}
+            : <p className="text-sm text-amber-700">بانتظار آيبان الضيف
+                {r.guestPhone && <> · <a href={`tel:${r.guestPhone}`} dir="ltr" className="font-semibold underline">{r.guestPhone}</a></>}</p>)}
           {r.gateway === "manual" || r.gateway === "bank_transfer" ? (
             <ActForm action={markManual} hidden={{ id: r.id }}>
               <label className="sr-only" htmlFor={`rf-${r.id}`}>مرجع التحويل البنكي</label>

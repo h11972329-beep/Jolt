@@ -14,7 +14,8 @@ declare
   transfer boolean;
   reason text := nullif(btrim(coalesce(p_note, '')), '');
 begin
-  perform public.expire_stale_bookings();
+  -- Expiry, then the owners' windows: a decision after the 25 minutes finds the booking already confirmed.
+  perform public.process_transfer_windows();
   select b.id, b.status, b.reference, b.tracking_token, b.stay, b.owner_respond_by, p.owner_id into r
   from public.bookings b join public.properties p on p.id = b.property_id
   where b.id = p_booking for update of b;
@@ -66,6 +67,7 @@ declare
   refund bigint;
   in_review boolean := false;
 begin
+  perform public.process_transfer_windows();
   select bk.*, p.owner_id into b from public.bookings bk join public.properties p on p.id = bk.property_id
   where p_token ~ '^[0-9a-f]{48}$' and bk.tracking_token = p_token for update of bk;
   if not found or b.status <> 'confirmed' or lower(b.stay) <= now() then
@@ -117,6 +119,7 @@ declare
   excess bigint;
   share bigint;
   before_check_in boolean;
+  result text;
 begin
   perform public.require_admin();
   select * into py from public.payments where id = p_payment for update;
@@ -152,55 +155,69 @@ begin
   end if;
   before_check_in := lower(b.stay) > now();
 
-  -- a. Less than the booking's total: everything received goes back; a live booking is cancelled before check-in.
-  if p_received < b.total then
-    perform public.refund_remaining(py.id, 'underpaid');
-    if not py.late and b.status in ('pending_approval', 'confirmed') and before_check_in then
-      update public.bookings set status = 'cancelled' where id = b.id;
-      insert into public.notifications (phone, type, channel, payload)
-      select g.phone, 'booking_cancelled', 'sms',
-             jsonb_build_object('reference', b.reference, 'token', b.tracking_token, 'reason', 'underpaid')
-      from public.booking_guests g where g.booking_id = b.id;
-      insert into public.notifications (user_id, type, channel, payload)
-      values (b.owner_id, 'booking_cancelled_underpaid', 'in_app', jsonb_build_object('booking_id', b.id, 'reference', b.reference));
+  <<settle>>
+  begin
+    -- a. Less than the booking's total: everything received goes back; a live booking is cancelled before check-in.
+    if p_received < b.total then
+      perform public.refund_remaining(py.id, 'underpaid');
+      if not py.late and b.status in ('pending_approval', 'confirmed') and before_check_in then
+        update public.bookings set status = 'cancelled' where id = b.id;
+        insert into public.notifications (phone, type, channel, payload)
+        select g.phone, 'booking_cancelled', 'sms',
+               jsonb_build_object('reference', b.reference, 'token', b.tracking_token, 'reason', 'underpaid')
+        from public.booking_guests g where g.booking_id = b.id;
+        insert into public.notifications (user_id, type, channel, payload)
+        values (b.owner_id, 'booking_cancelled_underpaid', 'in_app', jsonb_build_object('booking_id', b.id, 'reference', b.reference));
+      end if;
+      result := 'underpaid';
+      exit settle;
     end if;
-    return 'underpaid';
-  end if;
 
-  -- b. Nothing is owed to the owner: refund all of it.
-  if py.late or b.status in ('expired', 'rejected') or (b.status = 'cancelled' and b.cancel_refund_pct is null) then
-    perform public.refund_remaining(py.id, case
-      when py.late or b.status = 'expired' then 'late_payment'
-      when b.status = 'rejected' then 'owner_rejected'
-      else 'owner_cancelled' end);
-    return 'refunded';
-  end if;
-
-  excess := p_received - b.total;
-
-  -- c. The guest cancelled while the transfer was under review.
-  if b.status = 'cancelled' then
-    share := (b.total * b.cancel_refund_pct) / 100;
-    if share > 0 then
-      perform public.request_refund(py.id, share, 'guest_cancelled');
+    -- b. Nothing is owed to the owner: refund all of it.
+    if py.late or b.status in ('expired', 'rejected') or (b.status = 'cancelled' and b.cancel_refund_pct is null) then
+      perform public.refund_remaining(py.id, case
+        when py.late or b.status = 'expired' then 'late_payment'
+        when b.status = 'rejected' then 'owner_rejected'
+        else 'owner_cancelled' end);
+      result := 'refunded';
+      exit settle;
     end if;
+
+    excess := p_received - b.total;
+
+    -- c. The guest cancelled while the transfer was under review.
+    if b.status = 'cancelled' then
+      share := (b.total * b.cancel_refund_pct) / 100;
+      if share > 0 then
+        perform public.request_refund(py.id, share, 'guest_cancelled');
+      end if;
+      if excess > 0 then
+        perform public.request_refund(py.id, excess, 'overpaid');
+      end if;
+      perform public.earn_payment(py.id);
+      result := 'guest_cancelled';
+      exit settle;
+    end if;
+
+    -- d. Paid.
     if excess > 0 then
       perform public.request_refund(py.id, excess, 'overpaid');
     end if;
-    perform public.earn_payment(py.id);
-    return 'guest_cancelled';
-  end if;
+    if b.status = 'completed' then
+      perform public.earn_payment(py.id);
+    end if;
+    insert into public.notifications (user_id, type, channel, payload)
+    values (b.owner_id, 'booking_payment_confirmed', 'in_app', jsonb_build_object('booking_id', b.id, 'reference', b.reference));
+    result := 'paid';
+  end settle;
 
-  -- d. Paid.
-  if excess > 0 then
-    perform public.request_refund(py.id, excess, 'overpaid');
+  -- A refund is sent by hand to the guest's own account: ask for it once.
+  if exists (select 1 from public.refunds rf where rf.payment_id = py.id and rf.status <> 'sent' and rf.customer_iban is null) then
+    insert into public.notifications (phone, type, channel, payload)
+    select g.phone, 'refund_iban_needed', 'sms', jsonb_build_object('reference', b.reference, 'token', b.tracking_token)
+    from public.booking_guests g where g.booking_id = b.id;
   end if;
-  if b.status = 'completed' then
-    perform public.earn_payment(py.id);
-  end if;
-  insert into public.notifications (user_id, type, channel, payload)
-  values (b.owner_id, 'booking_payment_confirmed', 'in_app', jsonb_build_object('booking_id', b.id, 'reference', b.reference));
-  return 'paid';
+  return result;
 end $$;
 
 -- 4. The admin rejects a receipt: no money arrived.
@@ -227,7 +244,7 @@ begin
   if not py.late then
     update public.bookings set payment_status = 'unpaid' where id = b.id;
   end if;
-  if not py.late and b.status in ('pending_approval', 'confirmed') and lower(b.stay) > now() then
+  if not py.late and (b.status = 'pending_approval' or (b.status = 'confirmed' and lower(b.stay) > now())) then
     update public.bookings set status = 'cancelled' where id = b.id;
     insert into public.notifications (phone, type, channel, payload)
     select g.phone, 'booking_payment_rejected', 'sms',

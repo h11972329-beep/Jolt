@@ -1,8 +1,9 @@
 import { toLatinDigits } from "@/lib/digits";
 
-/** Arabic-Indic digits to Latin, spaces and dashes out, upper case: "sa03 ٨٠٠٠ …" → "SA038000…". */
+/** Arabic-Indic digits to Latin, spaces, dashes and invisible direction marks (copied from RTL banking apps) out,
+ *  upper case: "sa03 ٨٠٠٠ …" → "SA038000…". */
 export function normalizeIban(raw: string): string {
-  return toLatinDigits(raw).replace(/[\s-]/g, "").toUpperCase();
+  return toLatinDigits(raw).replace(/[\s\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff-]/g, "").toUpperCase();
 }
 
 /** A Saudi IBAN (SA + 22 digits) with a valid mod-97 check. */

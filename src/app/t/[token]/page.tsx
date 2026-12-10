@@ -23,6 +23,7 @@ import { bookingPayMode, joltBank, paymentsAvailable } from "@/lib/payments/avai
 import { TransferCard, type TransferStage } from "@/components/payments/transfer-card";
 import { RefundIbanForm } from "@/components/payments/refund-iban-form";
 import { receiptUploadOpen } from "@/lib/payments/transfer";
+import { applyTransferWindows, openBankTransfer } from "@/lib/payments/bank-transfer.server";
 import type { PaymentSummary } from "@/lib/payments/copy";
 import type { Tracking } from "@/lib/booking/tracking.server";
 import { cancelBooking, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt } from "./actions";
@@ -71,7 +72,13 @@ type PageProps = { params: Promise<{ token: string }>; searchParams: Promise<{ p
 export default async function TrackingPage({ params, searchParams }: PageProps) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   await refreshTarget("booking", token);
-  const t = await loadTracking(token);
+  await applyTransferWindows();
+  let t = await loadTracking(token);
+  // A transfer booking whose transfer was never opened (it failed when the booking was made): open it now.
+  if (t?.status === "pending_payment" && !t.payment_gateway && (await bookingPayMode()) === "bank_transfer"
+      && !("error" in (await openBankTransfer(token)))) {
+    t = await loadTracking(token);
+  }
   if (!t) notFound();
   const payment = await loadPaymentSummary(token);
   const transfer = t.payment_gateway === "bank_transfer"

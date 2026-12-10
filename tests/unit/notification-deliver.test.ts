@@ -61,11 +61,17 @@ describe("deliverRow", () => {
   test("an SMS reaches the guest by the email they verified, linked absolutely", async () => {
     const d = deps({ guestEmail: vi.fn(async () => "guest@example.com") });
     expect((await deliverRow(row({ channel: "sms", phone: "0551234567" }), d)).status).toBe("sent");
-    expect(d.guestEmail).toHaveBeenCalledWith("0551234567");
+    expect(d.guestEmail).toHaveBeenCalledWith("0551234567", { reference: "JLT-1", token: "tok" });
     const [to, subject, html] = (d.sendEmail as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(to).toBe("guest@example.com");
     expect(subject).toBe("تم تأكيد حجزك");
     expect(html).toContain('href="https://jolt.example/t/tok"');
+  });
+
+  test("an SMS code is never redirected to an email (codes go only where they were asked for)", async () => {
+    const d = deps({ guestEmail: vi.fn(async () => "guest@example.com") });
+    expect(await deliverRow(row({ channel: "sms", phone: "0551234567", type: "otp", payload: { code: "1" } }), d)).toEqual({ status: "skipped", error: "لا يوجد مزود SMS" });
+    expect(d.sendEmail).not.toHaveBeenCalled();
   });
 
   test("an SMS with no known email, and every WhatsApp, waits as skipped", async () => {
@@ -100,6 +106,15 @@ describe("processOutbox / deliverNow", () => {
     expect(o.claim).toHaveBeenCalledWith(10);
     expect(o.finish).toHaveBeenCalledTimes(3);
     expect(o.finish).toHaveBeenCalledWith("b", { status: "failed", error: "boom" });
+  });
+
+  test("at most two messages are in flight at once (the email provider allows about two a second)", async () => {
+    const { processOutbox } = await import("@/lib/notifications/deliver.server");
+    let inFlight = 0, peak = 0;
+    const slow = vi.fn(async () => { inFlight++; peak = Math.max(peak, inFlight); await new Promise((r) => setTimeout(r, 5)); inFlight--; return "sent" as const; });
+    const o = io(Array.from({ length: 7 }, (_, i) => row({ id: `e${i}`, channel: "email", email: "x@example.com" })), { sendEmail: slow });
+    expect((await processOutbox(10, o)).sent).toBe(7);
+    expect(peak).toBe(2);
   });
 
   test("deliverNow sends one row, and returns null instead of throwing when the row is taken or the database fails", async () => {

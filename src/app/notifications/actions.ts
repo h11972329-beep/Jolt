@@ -12,7 +12,7 @@ const valid = (k: PushKeys) =>
 async function signedIn() {
   const sb = await createServerSupabase();
   const { data } = await sb.auth.getUser();
-  return data.user ? { sb, userId: data.user.id } : null;
+  return data.user ? { sb } : null;
 }
 
 export async function markAllRead(): Promise<Result> {
@@ -26,8 +26,7 @@ export async function markAllRead(): Promise<Result> {
 export async function saveSubscription(keys: PushKeys): Promise<Result> {
   const s = await signedIn();
   if (!s || !valid(keys)) return { ok: false };
-  await s.sb.from("push_subscriptions").delete().eq("endpoint", keys.endpoint);
-  const { error } = await s.sb.from("push_subscriptions").insert({ user_id: s.userId, endpoint: keys.endpoint, p256dh: keys.p256dh, auth: keys.auth });
+  const { error } = await s.sb.rpc("save_push_subscription", { p_endpoint: keys.endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
   return { ok: !error };
 }
 

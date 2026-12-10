@@ -28,7 +28,14 @@ const fake = {
 };
 vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabase: () => fake }));
 const markAllRead = vi.fn(async () => ({ ok: true }));
-vi.mock("@/app/notifications/actions", () => ({ markAllRead: () => markAllRead(), saveSubscription: vi.fn(), removeSubscription: vi.fn() }));
+const saveSubscription = vi.fn<(k: unknown) => Promise<{ ok: boolean }>>(async () => ({ ok: true }));
+vi.mock("@/app/notifications/actions", () => ({ markAllRead: () => markAllRead(), saveSubscription: (k: unknown) => saveSubscription(k), removeSubscription: vi.fn() }));
+const push = { available: false, current: null as null | { endpoint: string; p256dh: string; auth: string } };
+vi.mock("@/lib/notifications/push-client", () => ({
+  pushAvailable: async () => push.available,
+  currentPushKeys: async () => push.current,
+  subscribePush: async () => null,
+}));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("next/link", () => ({ default: ({ children, href, onClick }: { children: React.ReactNode; href: string; onClick?: () => void }) => <a href={href} onClick={onClick}>{children}</a> }));
@@ -42,7 +49,7 @@ beforeEach(() => {
     { id: "a", type: "booking_request", payload: { reference: "JLT-7" }, read_at: null, created_at: "2026-12-10T09:00:00Z" },
     { id: "b", type: "payout_sent", payload: { amount: 150 }, read_at: "2026-12-10T10:00:00Z", created_at: "2026-12-09T09:00:00Z" },
   ];
-  onInsert = null; query.eq = []; markAllRead.mockClear(); refresh.mockClear(); play.mockClear();
+  onInsert = null; query.eq = []; push.available = false; push.current = null; saveSubscription.mockClear(); markAllRead.mockClear(); refresh.mockClear(); play.mockClear();
 });
 
 test("the bell shows how many are unread and lists my in-app notifications in Arabic", async () => {
@@ -94,4 +101,21 @@ test("rows for other channels or people that slip through are ignored", async ()
   act(() => onInsert!({ new: { id: "e", type: "booking_paid", payload: {}, read_at: null, created_at: new Date().toISOString(), channel: "in_app", user_id: "someone-else" } }));
   act(() => onInsert!({ new: { id: "f", type: "booking_paid", payload: {}, read_at: null, created_at: new Date().toISOString(), channel: "sms", user_id: "u1" } }));
   expect(screen.getByRole("button", { name: "الإشعارات" })).toBeInTheDocument();
+});
+
+test("a browser already subscribed is claimed for whoever is signed in now", async () => {
+  push.available = true;
+  push.current = { endpoint: "https://push.example/1", p256dh: "k", auth: "a" };
+  render(<NotificationBell area="owner" />);
+  await waitFor(() => expect(saveSubscription).toHaveBeenCalledWith(push.current));
+  fireEvent.click(await screen.findByRole("button", { name: "الإشعارات (1 غير مقروء)" }));
+  expect(screen.queryByRole("button", { name: "تفعيل التنبيهات على هذا الجهاز" })).toBeNull();
+});
+
+test("a browser that can take push but has none offers to turn it on", async () => {
+  push.available = true;
+  render(<NotificationBell area="owner" />);
+  fireEvent.click(await screen.findByRole("button", { name: "الإشعارات (1 غير مقروء)" }));
+  expect(await screen.findByRole("button", { name: "تفعيل التنبيهات على هذا الجهاز" })).toBeInTheDocument();
+  expect(saveSubscription).not.toHaveBeenCalled();
 });

@@ -10,9 +10,26 @@ export async function pushAvailable(): Promise<boolean> {
   return Boolean(await navigator.serviceWorker.getRegistration());
 }
 
-export async function currentPush(): Promise<PushSubscription | null> {
+function keysOf(sub: PushSubscription): PushKeys | null {
+  const json = sub.toJSON();
+  return json.endpoint && json.keys?.p256dh && json.keys?.auth ? { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth } : null;
+}
+
+/** This browser's existing push subscription, if any. */
+export async function currentPushKeys(): Promise<PushKeys | null> {
   const reg = await navigator.serviceWorker.getRegistration();
-  return (await reg?.pushManager.getSubscription()) ?? null;
+  const sub = await reg?.pushManager.getSubscription();
+  return sub ? keysOf(sub) : null;
+}
+
+/** On sign-out: the endpoint dies, and the sender drops it at its next 410. Fire-and-forget. */
+export function forgetPush(): void {
+  try {
+    navigator.serviceWorker?.getRegistration?.()
+      .then((reg) => reg?.pushManager.getSubscription())
+      .then((sub) => sub?.unsubscribe())
+      .catch(() => {});
+  } catch {}
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -30,7 +47,5 @@ export async function subscribePush(): Promise<PushKeys | null> {
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription())
     ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }));
-  const json = sub.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return null;
-  return { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth };
+  return keysOf(sub);
 }

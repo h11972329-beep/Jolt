@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { createPublicSupabase } from "@/lib/supabase/public";
 import { bookingErrorMessage } from "@/lib/booking/errors";
 import { parseGuestEmail } from "@/lib/notifications/guest-email";
-import { sendGuestCode } from "@/lib/notifications/guest-otp.server";
+import { headers } from "next/headers";
+import { clientIp, sendGuestCode } from "@/lib/notifications/guest-otp.server";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import { parseOtp } from "@/lib/booking/schemas";
 import { orderErrorMessage } from "@/lib/orders/errors";
 import { paymentsAvailable } from "@/lib/payments/available";
@@ -23,7 +25,7 @@ export async function sendOrderOtp(_prev: OrderOtpState, fd: FormData): Promise<
   if (!order.ok) return { ok: false, errors: order.errors };
   const sb = createPublicSupabase();
   if (!sb) return { ok: false, message: UNAVAILABLE };
-  const sent = await sendGuestCode(sb, email, contact.data.phone);
+  const sent = await sendGuestCode(createAdminSupabase(), email, contact.data.phone, clientIp(await headers()));
   if (!sent.ok) return { ok: false, message: sent.message };
   return { ok: true, sentTo: sent.sentTo, sentAt: Date.now() };
 }

@@ -21,8 +21,8 @@ export type DeliverDeps = {
   sendPush(sub: PushSubscriptionRow, msg: PushMessage): Promise<"ok" | "gone">;
   pushSubscriptions(userId: string): Promise<PushSubscriptionRow[]>;
   deleteSubscription(id: string): Promise<void>;
-  /** The email a guest verified for this phone, for messages that would otherwise be SMS. */
-  guestEmail(phone: string): Promise<string | null>;
+  /** The email the guest proved for the booking/order this message is about (else for this phone). */
+  guestEmail(phone: string, payload: Record<string, unknown>): Promise<string | null>;
   appUrl: string;
   dev: boolean;
   log(line: string): void;
@@ -74,7 +74,8 @@ export async function deliverRow(row: OutboxRow, d: DeliverDeps): Promise<Outcom
         if (!row.email) return { status: "failed", error: "لا يوجد بريد للمستلم" };
         return await email(row, row.email, d);
       case "sms": {
-        const to = row.phone ? await d.guestEmail(row.phone) : null;
+        // A code goes only where it was asked for: never redirect an SMS code to an email.
+        const to = row.phone && row.type !== "otp" ? await d.guestEmail(row.phone, row.payload) : null;
         if (!to) return { status: "skipped", error: "لا يوجد مزود SMS" };
         return await email(row, to, d);
       }
@@ -96,8 +97,10 @@ export async function processOutbox(limit = 50, io?: IO): Promise<{ claimed: num
   const o = io ?? (await live());
   const rows = await o.claim(limit);
   const counts = { claimed: rows.length, sent: 0, skipped: 0, failed: 0 };
-  await Promise.all(
-    rows.map(async (row) => {
+  const queue = [...rows];
+  // Two at a time: the email provider allows about two requests a second.
+  const worker = async () => {
+    for (let row = queue.shift(); row; row = queue.shift()) {
       const outcome = await deliverRow(row, o.deps);
       counts[outcome.status]++;
       try {
@@ -106,8 +109,9 @@ export async function processOutbox(limit = 50, io?: IO): Promise<{ claimed: num
         // Left in "sending": it is requeued after 10 minutes.
         console.error("outbox finish", row.id, (e as Error).message);
       }
-    }),
-  );
+    }
+  };
+  await Promise.all([worker(), worker()]);
   return counts;
 }
 

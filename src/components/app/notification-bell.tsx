@@ -6,7 +6,7 @@ import { Bell, BellRing } from "lucide-react";
 import { markAllRead, saveSubscription } from "@/app/notifications/actions";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { notificationText } from "@/lib/notifications/templates";
-import { currentPush, pushAvailable, subscribePush } from "@/lib/notifications/push-client";
+import { currentPushKeys, pushAvailable, subscribePush } from "@/lib/notifications/push-client";
 import type { Area } from "@/lib/auth/roles";
 
 type Item = { id: string; type: string; payload: Record<string, unknown>; read_at: string | null; created_at: string };
@@ -51,7 +51,9 @@ export function NotificationBell({ area }: { area: Area }) {
     pushAvailable().then(async (ok) => {
       if (!live || !ok) return;
       setCanPush(true);
-      if (await currentPush()) setPushState("on");
+      // Already subscribed (perhaps by someone who used this browser before): it is now this person's.
+      const keys = await currentPushKeys();
+      if (keys && (await saveSubscription(keys)).ok && live) setPushState("on");
     }).catch(() => {});
     return () => {
       live = false;

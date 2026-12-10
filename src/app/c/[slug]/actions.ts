@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { createPublicSupabase } from "@/lib/supabase/public";
 import { bookingErrorMessage } from "@/lib/booking/errors";
 import { parseGuestEmail } from "@/lib/notifications/guest-email";
-import { sendGuestCode } from "@/lib/notifications/guest-otp.server";
+import { headers } from "next/headers";
+import { clientIp, sendGuestCode } from "@/lib/notifications/guest-otp.server";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import { parseGuest, parseOtp, parseSelection, type Selection } from "@/lib/booking/schemas";
 import { bookingPayMode } from "@/lib/payments/available";
 import { openBankTransfer } from "@/lib/payments/bank-transfer.server";
@@ -54,7 +56,7 @@ export async function sendOtpAction(propertyId: string, _prev: OtpState, fd: For
   if (!guest.ok || !email) {
     return { ok: false, errors: { ...(guest.ok ? {} : guest.errors), ...(email ? {} : { email: bookingErrorMessage("EMAIL_INVALID") }) } };
   }
-  const sent = await sendGuestCode(sb, email, guest.data.phone);
+  const sent = await sendGuestCode(createAdminSupabase(), email, guest.data.phone, clientIp(await headers()));
   if (!sent.ok) return { ok: false, message: sent.message };
   return { ok: true, sentTo: sent.sentTo, sentAt: Date.now() };
 }

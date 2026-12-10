@@ -25,12 +25,18 @@ async function sendEmail(to: string, subject: string, html: string, text: string
   return "sent";
 }
 
+/** Push services need a contact: the configured one, else the site's https address; none means no push. */
+export function vapidSubject(configured: string | undefined, site: string): string | null {
+  return configured ?? (site.startsWith("https://") ? site : null);
+}
+
 let vapidReady: boolean | null = null;
 function vapid(): boolean {
   if (vapidReady !== null) return vapidReady;
   const e = env();
-  vapidReady = Boolean(e.NEXT_PUBLIC_VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY);
-  if (vapidReady) webpush.setVapidDetails(e.VAPID_SUBJECT ?? siteUrl(), e.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY!);
+  const subject = vapidSubject(e.VAPID_SUBJECT, siteUrl());
+  vapidReady = Boolean(e.NEXT_PUBLIC_VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY && subject);
+  if (vapidReady) webpush.setVapidDetails(subject!, e.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY!);
   return vapidReady;
 }
 
@@ -60,7 +66,8 @@ export function liveIO(): OutboxIO {
       pushSubscriptions: async (userId) =>
         vapid() ? (must(await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId)) ?? []) : [],
       deleteSubscription: async (id) => void must(await db.from("push_subscriptions").delete().eq("id", id)),
-      guestEmail: async (phone) => (must(await db.rpc("guest_email_for_phone", { p_phone: phone })) as string | null) ?? null,
+      guestEmail: async (phone, payload) =>
+        (must(await db.rpc("guest_email_for_message", { p_phone: phone, p_payload: payload })) as string | null) ?? null,
       appUrl: siteUrl(),
       dev: env().APP_ENV === "development",
       log: (line) => console.info(line),

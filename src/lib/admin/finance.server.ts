@@ -136,11 +136,12 @@ type SubscriptionRaw = {
  *  Call it only behind requireRole("admin"). */
 export async function subscriptionTransfers(): Promise<AdminSubscriptionTransfer[]> {
   const sb = await createServerSupabase();
-  const { data } = await sb.from("payments")
+  const { data, error } = await sb.from("payments")
     .select(`id, reference, amount, created_at,
       payer:users!payments_payer_user_id_fkey(full_name, email), plan:plans(name),
       receipts:transfer_receipts(file_path, superseded, created_at)`)
     .eq("purpose", "subscription").eq("status", "receipt_review").order("created_at").limit(100);
+  if (error) console.error("admin subscription transfers", error.message);
   return Promise.all(((data ?? []) as unknown as SubscriptionRaw[]).map(async (p) => {
     const receipt = p.receipts.filter((r) => !r.superseded).sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
     return {

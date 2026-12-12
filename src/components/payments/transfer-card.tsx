@@ -60,7 +60,9 @@ export function UploadForm({ upload, hidden = {} }: { upload: NonNullable<Props[
           className="block w-full rounded-control border border-line bg-white px-3 py-2 text-sm text-ink file:me-3 file:rounded-control file:border-0 file:bg-jolt-50 file:px-3 file:py-1.5 file:text-jolt" />
       </label>
       <Button type="submit" loading={sending} className="w-full"><Upload aria-hidden /> رفع الإيصال</Button>
-      {state.message && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{state.message}</p>}
+      {state.message && (state.ok
+        ? <p role="status" className="rounded-control bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{state.message}</p>
+        : <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-700">{state.message}</p>)}
     </form>
   );
 }

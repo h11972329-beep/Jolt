@@ -26,6 +26,7 @@ function client(rows: (table: string, columns: string) => Res) {
 const REFUND = { id: "r1", payment_id: "p1", amount: 85000, reason: "late_payment", status: "pending", created_at: "2026-12-10T05:00:00Z",
   payment: { reference: "PAY-1", gateway: "bank_transfer", is_test: true, booking: { guest: { phone: "0555000226" } } } };
 
+let failSubs = false;
 const SUB = { id: "s1", reference: "SUB-ABC", amount: 20000, created_at: "2026-12-12T05:00:00Z",
   payer: { full_name: "مالك", email: "o@x.test" }, plan: { name: "بريميوم" },
   receipts: [{ file_path: "sub/u/old.pdf", superseded: true, created_at: "2026-12-12T05:00:00Z" },
@@ -35,7 +36,7 @@ const SUB = { id: "s1", reference: "SUB-ABC", amount: 20000, created_at: "2026-1
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabase: async () => client((table, columns) => {
     if (table === "refunds" && /customer_(iban|name)/.test(columns)) return { data: null, error: { message: "permission denied for table refunds" } };
-    if (table === "payments" && columns.includes("plan:plans")) return { data: [SUB], error: null };
+    if (table === "payments" && columns.includes("plan:plans")) return failSubs ? { data: null, error: { message: "permission denied for table payments" } } : { data: [SUB], error: null };
     return { data: table === "refunds" ? [REFUND] : [], error: null };
   }),
 }));
@@ -73,5 +74,15 @@ describe("bank-transfer queues", () => {
       amount: 20000, receiptUrl: null, uploadedAt: "2026-12-12T06:00:00Z" }]);
     const q = paymentFilters.find((f) => f.columns.includes("plan:plans"));
     expect(q?.eq).toEqual(expect.arrayContaining([["purpose", "subscription"], ["status", "receipt_review"]]));
+  });
+
+  it("a refused subscription query is logged, not silently shown as an empty queue", async () => {
+    const { subscriptionTransfers } = await import("@/lib/admin/finance.server");
+    failSubs = true;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await subscriptionTransfers()).toEqual([]);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+    failSubs = false;
   });
 });

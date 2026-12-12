@@ -184,3 +184,17 @@ test("activeTrial fixture gives a live premium trial", async () => {
   await activeTrial(c, owner);
   expect(await premium(owner)).toBe(true);
 });
+
+test("the admin's own session can read a subscription payment's plan (finance queue)", async () => {
+  const { owner } = await approvedOwner();
+  const pay = await inReview(owner);
+  const rows = (await as(c, admin, () => c.query("select p.plan_id, pl.name from public.payments p join public.plans pl on pl.id = p.plan_id where p.id = $1", [pay]))).rows;
+  expect(rows).toHaveLength(1);
+});
+
+test("a period that has ended reads as expired even before the daily sweep", async () => {
+  const { owner } = await approvedOwner();
+  await c.query("update public.subscriptions set current_period_end = now() - interval '1 hour' where user_id = $1", [owner]);
+  const s = (await as(c, owner, () => c.query("select public.my_subscription() as s"))).rows[0].s;
+  expect(s).toMatchObject({ status: "expired", premium: false, days_left: 0 });
+});

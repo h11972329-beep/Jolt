@@ -13,6 +13,7 @@ type Act = (prev: UploadState, fd: FormData) => Promise<UploadState>;
 type Bank = { iban: string; beneficiary: string; bankName: string };
 type Props = { sub: MySubscription; plans: OwnerPlan[]; bank: Bank | null; choose: Act; upload: Act };
 
+const DOWNGRADE = "الخدمات تتوقف فور التأكيد حتى لو بقيت أيام من اشتراكك المميز";
 const card = "rounded-card border border-line/70 bg-white p-5 shadow-soft";
 
 function statusLine(sub: MySubscription): { text: string; tone: "ok" | "wait" | "bad" | "info" } {
@@ -23,7 +24,7 @@ function statusLine(sub: MySubscription): { text: string; tone: "ok" | "wait" | 
 }
 const TONE = { ok: "bg-emerald-50 text-emerald-900", wait: "bg-amber-50 text-amber-900", bad: "bg-red-50 text-red-800", info: "bg-jolt-50 text-ink" };
 
-function PlanCard({ plan, current, choose }: { plan: OwnerPlan; current: boolean; choose: Act }) {
+function PlanCard({ plan, current, premiumNow, choose }: { plan: OwnerPlan; current: boolean; premiumNow: boolean; choose: Act }) {
   const [state, action, pending] = useActionState<UploadState, FormData>(choose, { ok: false });
   return (
     <li className={cn(card, "flex flex-col gap-3", plan.premium && "border-gold ring-1 ring-gold/40")}>
@@ -37,8 +38,9 @@ function PlanCard({ plan, current, choose }: { plan: OwnerPlan; current: boolean
       {plan.premium ? (
         <p className="flex items-start gap-2 text-sm text-ink"><Sparkles className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />تفتح لك سوق الخدمات وتزيد أرباحك</p>
       ) : (
-        <p className="text-sm text-muted">الحجوزات وإدارة الشاليه — لا تشمل الخدمات الإضافية. اختيارها يوقف الخدمات فور التفعيل.</p>
+        <p className="text-sm text-muted">الحجوزات وإدارة الشاليه — لا تشمل الخدمات الإضافية.</p>
       )}
+      {!plan.premium && premiumNow && <p role="note" className="rounded-control bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{DOWNGRADE}</p>}
       <form action={action} className="mt-auto">
         <input type="hidden" name="plan" value={plan.key} />
         <Button type="submit" loading={pending} variant={plan.premium ? "primary" : "outline"} className="w-full">
@@ -73,6 +75,9 @@ export function SubscriptionPanel({ sub, plans, bank, choose, upload }: Props) {
             <h2 id="sub-transfer" className="font-bold text-ink">الدفع بالتحويل البنكي{pendingPlan ? ` — ${pendingPlan.name}` : ""}</h2>
             <span className="font-bold text-ink">{formatSAR(pending.amount)}</span>
           </div>
+          {sub?.premium && pendingPlan && !pendingPlan.premium && (
+            <p className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{DOWNGRADE}</p>
+          )}
           {pending.status === "receipt_review" ? (
             <p className="mt-3 flex items-center gap-2 rounded-control bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
               <Clock className="size-4" aria-hidden /> إيصالك قيد المراجعة، سنبلغك فور التأكيد
@@ -102,10 +107,10 @@ export function SubscriptionPanel({ sub, plans, bank, choose, upload }: Props) {
       <section aria-labelledby="sub-plans" className="space-y-3">
         <h2 id="sub-plans" className="text-lg font-bold text-ink">الباقات</h2>
         {sub?.status === "active" && (
-          <p className="flex items-center gap-2 text-sm text-muted"><CheckCircle2 className="size-4 text-success" aria-hidden />الدفع الآن يضيف شهراً بعد نهاية اشتراكك الحالي.</p>
+          <p className="flex items-center gap-2 text-sm text-muted"><CheckCircle2 className="size-4 text-success" aria-hidden />تجديد نفس الباقة يضيف شهراً بعد نهاية اشتراكك الحالي.</p>
         )}
         <ul className="grid gap-4 sm:grid-cols-2">
-          {plans.map((p) => <PlanCard key={p.key} plan={p} current={sub?.planKey === p.key && sub.status === "active"} choose={choose} />)}
+          {plans.map((p) => <PlanCard key={p.key} plan={p} current={sub?.planKey === p.key && sub.status === "active"} premiumNow={!!sub?.premium} choose={choose} />)}
         </ul>
       </section>
     </div>

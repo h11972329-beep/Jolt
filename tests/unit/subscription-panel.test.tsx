@@ -49,3 +49,12 @@ test("a receipt under review says so; a rejected one shows the reason", () => {
   rerender(<SubscriptionPanel sub={{ ...base, lastRejection: "المبلغ ناقص" }} plans={plans} bank={bank} choose={act} upload={act} />);
   expect(screen.getByText("رُفض الإيصال السابق: المبلغ ناقص")).toBeTruthy();
 });
+
+test("while premium is live, choosing basic warns that services stop on confirmation", () => {
+  const warn = "الخدمات تتوقف فور التأكيد حتى لو بقيت أيام من اشتراكك المميز";
+  const { rerender } = panel({ ...base, status: "active" });
+  expect(screen.getByText(new RegExp(warn))).toBeTruthy();
+  rerender(<SubscriptionPanel sub={{ ...base, status: "active", pending: { paymentId: "p1", planKey: "basic", amount: 15000, reference: "SUB-B", status: "initiated" } }}
+    plans={plans} bank={bank} choose={act} upload={act} />);
+  expect(screen.getAllByText(new RegExp(warn)).length).toBe(2);
+});

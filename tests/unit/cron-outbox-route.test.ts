@@ -2,6 +2,16 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const processOutbox = vi.fn(async () => ({ claimed: 0, sent: 0, skipped: 0, failed: 0 }));
 vi.mock("@/lib/notifications/deliver.server", () => ({ processOutbox }));
+const calls: string[] = [];
+const rpc = vi.fn(async (name: string) => {
+  calls.push(name);
+  return { data: 2, error: null };
+});
+processOutbox.mockImplementation(async () => {
+  calls.push("outbox");
+  return { claimed: 0, sent: 0, skipped: 0, failed: 0 };
+});
+vi.mock("@/lib/supabase/admin", () => ({ createAdminSupabase: () => ({ rpc }) }));
 const { GET } = await import("@/app/api/cron/outbox/route");
 const req = (auth?: string) => new Request("http://x/api/cron/outbox", { headers: auth ? { authorization: auth } : {} }) as never;
 
@@ -18,7 +28,21 @@ test("the outbox cron runs the sender for the scheduler and reports counts", asy
   vi.stubEnv("CRON_SECRET", "s".repeat(20));
   const res = await GET(req(`Bearer ${"s".repeat(20)}`));
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ claimed: 0, sent: 0, skipped: 0, failed: 0 });
+  expect(await res.json()).toEqual({ claimed: 0, sent: 0, skipped: 0, failed: 0, swept: 2 });
   processOutbox.mockRejectedValueOnce(new Error("db down"));
   expect((await GET(req(`Bearer ${"s".repeat(20)}`))).status).toBe(503);
+});
+
+test("the outbox cron sweeps subscriptions first, and a failed sweep does not stop sending", async () => {
+  vi.stubEnv("CRON_SECRET", "s".repeat(20));
+  calls.length = 0;
+  await GET(req(`Bearer ${"s".repeat(20)}`));
+  expect(calls).toEqual(["sweep_subscriptions", "outbox"]);
+  rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } } as never);
+  const err = vi.spyOn(console, "error").mockImplementation(() => {});
+  const res = await GET(req(`Bearer ${"s".repeat(20)}`));
+  expect(res.status).toBe(200);
+  expect((await res.json()).swept).toBeNull();
+  expect(err).toHaveBeenCalled();
+  err.mockRestore();
 });

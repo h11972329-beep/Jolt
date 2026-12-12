@@ -19,6 +19,11 @@ const owner = (title: string, body: (p: Payload) => string): Template => (p) => 
 const guest = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: tracking(p) });
 const orderGuest = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: orderTracking(p) });
 const provider = (title: string, body: (p: Payload) => string, href = "/provider/orders"): Template => (p) => ({ title, body: body(p), href });
+const sub = (title: string, body: (p: Payload) => string): Template => (p) => ({ title, body: body(p), href: "/owner/subscription" });
+const day = (v: unknown): string => {
+  const d = new Date(str(v));
+  return str(v) && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+};
 const plain = (title: string, body: (p: Payload) => string, href: string | null = null): Template => (p) => ({ title, body: body(p), href });
 
 const TEMPLATES: Record<string, Template> = {
@@ -80,6 +85,17 @@ const TEMPLATES: Record<string, Template> = {
   bank_account_rejected: plain("لم يُوثّق حسابك البنكي", () => "لم نتمكن من توثيق حسابك البنكي. راجع البيانات وأعد إدخالها."),
   account_suspended: plain("تم إيقاف حسابك", (p) => `تم إيقاف حسابك في Jolt.${extra("السبب", p.note)}`),
   account_reactivated: plain("أُعيد تفعيل حسابك", () => "أُعيد تفعيل حسابك في Jolt."),
+
+  // Owner subscription
+  subscription_ending: sub("اشتراكك ينتهي قريباً", (p) => {
+    const days = str(p.days_left) ? ` بعد ${str(p.days_left)} أيام` : " قريباً";
+    return `${p.trial === true ? `تنتهي فترتك التجريبية${days}.` : `ينتهي اشتراكك${days}.`} جدّد الآن لتبقى خدماتك مفعّلة.`;
+  }),
+  subscription_expired: sub("انتهى اشتراكك", () => "توقفت الخدمات الإضافية في شاليهاتك. الحجوزات تعمل كالمعتاد. فعّل اشتراكك لإعادتها."),
+  subscription_confirmed: sub("تم تفعيل اشتراكك", (p) =>
+    `اشتراكك${str(p.plan) ? ` في باقة ${str(p.plan)}` : ""} فعّال${day(p.period_end) ? ` حتى ${day(p.period_end)}` : ""}.`),
+  subscription_rejected: sub("لم نتمكن من تأكيد التحويل", (p) =>
+    `${str(p.reason) ? `السبب: ${str(p.reason)}. ` : ""}ارفع إيصالاً صحيحاً من صفحة اشتراكي.`),
   complaint_resolved: plain("تم حل شكواك", (p) => `تمت معالجة شكواك${str(p.subject) ? ` «${str(p.subject)}»` : ""}.${extra("الرد", p.resolution)}`),
 };
 

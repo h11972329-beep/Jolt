@@ -13,6 +13,7 @@ const dynamic = [
   ...["approve", "return", "suspend", "reinstate"].flatMap((d) => [`provider_${d}`, `property_${d}`]),
   "service_approved", "service_rejected", "bank_account_verified", "bank_account_rejected",
   "property_bookings_on", "property_bookings_off", "account_suspended", "account_reactivated",
+  "subscription_ending", "subscription_expired", "subscription_confirmed", "subscription_rejected",
 ];
 const payload = { reference: "JLT-123", token: "tok", code: "482913", amount: 150, reason: "مبلغ ناقص", name: "شاليه الريم", note: "أكمل الصور", subject: "تأخير", resolution: "تم الحل", respond_by: "2026-12-11T10:00:00Z" };
 
@@ -56,5 +57,25 @@ describe("notification templates", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain('href="https://jolt.example/t/abc"');
     expect(emailHtml({ title: "t", body: "b", href: null }, "https://jolt.example")).not.toContain("href=");
+  });
+
+  test("subscription notices link to the subscription page", () => {
+    const titles: Record<string, string> = {
+      subscription_ending: "اشتراكك ينتهي قريباً",
+      subscription_expired: "انتهى اشتراكك",
+      subscription_confirmed: "تم تفعيل اشتراكك",
+      subscription_rejected: "لم نتمكن من تأكيد التحويل",
+    };
+    for (const [type, title] of Object.entries(titles)) {
+      const t = notificationText(type, {});
+      expect(t.title).toBe(title);
+      expect(t.href).toBe("/owner/subscription");
+    }
+    const trial = notificationText("subscription_ending", { days_left: 3, trial: true }).body;
+    expect(trial).toContain("التجريبية");
+    expect(trial).toContain("3");
+    expect(notificationText("subscription_ending", { days_left: 2, trial: false }).body).toContain("ينتهي اشتراكك بعد 2");
+    expect(notificationText("subscription_confirmed", { plan: "بريميوم", period_end: "2027-01-26T10:00:00Z" }).body).toMatch(/بريميوم.*2027/);
+    expect(notificationText("subscription_rejected", { reason: "المبلغ ناقص" }).body).toContain("المبلغ ناقص");
   });
 });

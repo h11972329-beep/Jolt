@@ -177,7 +177,8 @@ begin
   insert into public.invoices (subscription_id, amount, status, payment_id, period_start, period_end)
   values (sub.id, py.amount, 'paid', py.id, sub.current_period_start, sub.current_period_end);
   perform public.notify_subscription(py.payer_user_id, 'subscription_confirmed',
-    jsonb_build_object('period_end', sub.current_period_end, 'reference', py.reference));
+    jsonb_build_object('period_end', sub.current_period_end, 'reference', py.reference,
+                       'plan', (select name from public.plans where id = py.plan_id)));
 end $$;
 revoke execute on function public.admin_confirm_subscription(uuid) from public, anon;
 grant execute on function public.admin_confirm_subscription(uuid) to authenticated;

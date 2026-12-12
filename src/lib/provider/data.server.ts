@@ -1,4 +1,5 @@
 import "server-only";
+import type { ReachRow } from "@/components/provider/service-reach";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { storagePublicBase } from "@/lib/supabase/public";
 import type { BankAccount } from "@/lib/onboarding/data.server";
@@ -89,4 +90,20 @@ export async function loadCategories(): Promise<Category[]> {
   const sb = await createServerSupabase();
   const { data } = await sb.from("service_categories").select("id, name_ar").order("sort_order");
   return (data ?? []).map((c) => ({ id: c.id, name: c.name_ar }));
+}
+
+/** Per service: the chalets that show it or ordered it, with order counts (my_service_reach, 0035). */
+export async function myServiceReach(): Promise<Map<string, ReachRow[]>> {
+  const sb = await createServerSupabase();
+  const { data, error } = await sb.rpc("my_service_reach");
+  if (error) console.error("my_service_reach", error.message);
+  const out = new Map<string, ReachRow[]>();
+  for (const r of (data ?? []) as { service_id: string; property_id: string; property_name: string; city: string; slug: string | null;
+                                    shown: boolean; orders: number; completed: number }[]) {
+    const list = out.get(r.service_id) ?? [];
+    list.push({ propertyId: r.property_id, propertyName: r.property_name, city: r.city, slug: r.slug, shown: r.shown,
+      orders: Number(r.orders), completed: Number(r.completed) });
+    out.set(r.service_id, list);
+  }
+  return out;
 }

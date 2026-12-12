@@ -11,7 +11,11 @@ beforeAll(async () => {
   admin = await createUser(c, { role: "owner" });
   await makeAdmin(c, admin);
 });
-afterAll(async () => c.end());
+afterAll(async () => {
+  // Files share one database and run in turn: leave the flag at its default for platform.test.ts.
+  await c.query("update public.feature_flags set enabled = false where key = 'services_marketplace'");
+  await c.end();
+});
 
 const sub = async (owner: string) =>
   (await c.query("select s.status::text, s.current_period_end, pl.key from public.subscriptions s join public.plans pl on pl.id = s.plan_id where s.user_id = $1", [owner])).rows;

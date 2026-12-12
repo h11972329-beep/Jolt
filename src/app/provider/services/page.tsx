@@ -3,12 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ImageOff, Plus, Sparkles } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
-import { listMyServices, loadCategories, loadMyProvider } from "@/lib/provider/data.server";
+import { listMyServices, loadCategories, loadMyProvider, myServiceReach } from "@/lib/provider/data.server";
 import { formatSAR } from "@/lib/money";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { ResubmitButton, ServiceActiveSwitch } from "@/components/provider/service-controls";
+import { ServiceReach } from "@/components/provider/service-reach";
 
 export const metadata: Metadata = { title: "خدماتي" };
 
@@ -16,7 +17,7 @@ export default async function ServicesPage() {
   await requireRole("provider");
   const me = await loadMyProvider();
   if (!me) redirect("/provider/onboarding/business");
-  const [rows, categories] = await Promise.all([listMyServices(me.id), loadCategories()]);
+  const [rows, categories, reach] = await Promise.all([listMyServices(me.id), loadCategories(), myServiceReach()]);
   const category = new Map(categories.map((c) => [c.id, c.name]));
   return (
     <div className="space-y-6">
@@ -48,6 +49,7 @@ export default async function ServicesPage() {
                     <ResubmitButton id={s.id} />
                   </div>
                 )}
+                {s.status === "active" && <ServiceReach rows={reach.get(s.id) ?? []} />}
                 <div className="flex items-center justify-between border-t border-line/70 pt-3 text-sm">
                   <span className="text-muted">{s.active ? "متاحة للطلب" : "موقوفة"}</span>
                   <ServiceActiveSwitch id={s.id} name={s.name} active={s.active} />

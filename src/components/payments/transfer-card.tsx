@@ -27,7 +27,7 @@ const card = "rounded-card border border-line/70 bg-white p-5 shadow-soft";
 const TONE = { ok: "bg-emerald-50 text-emerald-900", wait: "bg-amber-50 text-amber-900", info: "bg-jolt-50 text-ink" } as const;
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 
-function CopyRow({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
+export function CopyRow({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
@@ -49,10 +49,11 @@ function CopyRow({ label, value, ltr }: { label: string; value: string; ltr?: bo
   );
 }
 
-function UploadForm({ upload }: { upload: NonNullable<Props["upload"]> }) {
+export function UploadForm({ upload, hidden = {} }: { upload: NonNullable<Props["upload"]>; hidden?: Record<string, string> }) {
   const [state, action, sending] = useActionState<UploadState, FormData>(upload, { ok: false });
   return (
     <form action={action} className="mt-3 space-y-3">
+      {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <label className="block">
         <span className="mb-1.5 inline-block text-sm font-medium text-ink">إيصال التحويل (صورة أو PDF، حتى 5 ميجابايت)</span>
         <input type="file" name="receipt" accept={ACCEPT} required

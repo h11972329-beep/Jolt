@@ -11,6 +11,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MonthlyChart } from "@/components/owner/monthly-chart";
+import { SubscriptionBanner } from "@/components/owner/subscription-banner";
+import { loadMySubscription } from "@/lib/owner/subscription.server";
 
 export default async function OwnerHome() {
   const user = await requireRole("owner");
@@ -27,13 +29,15 @@ export default async function OwnerHome() {
     );
   }
 
-  const [s, open] = await Promise.all([ownerStats(), countOpenRequests()]);
+  const [s, open, sub] = await Promise.all([ownerStats(), countOpenRequests(), loadMySubscription()]);
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
         <Link href="/owner/onboarding/new" className={buttonVariants({ variant: "outline" })}><Plus aria-hidden /> إضافة شاليه</Link>
       </div>
+
+      <SubscriptionBanner sub={sub} />
 
       {open > 0 && (
         <Link href="/owner/bookings?f=open" className="flex items-center gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 font-semibold text-ink hover:border-amber-300">

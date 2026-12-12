@@ -173,3 +173,12 @@ export async function applyTransferWindows(): Promise<void> {
     // best effort: the per-minute job applies them anyway
   }
 }
+
+/** Stores a file in the private receipts bucket at `path` (service role). Callers validate type, size and path. */
+export async function uploadReceiptFile(path: string, file: File): Promise<void> {
+  await supabaseReceiptStorage(createAdminSupabase()).upload(path, file);
+}
+
+export async function removeReceiptFile(path: string): Promise<void> {
+  await supabaseReceiptStorage(createAdminSupabase()).remove(path);
+}

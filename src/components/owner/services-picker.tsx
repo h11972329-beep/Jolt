@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Crown, ImageOff, Info, Sparkles } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -44,6 +45,7 @@ export function ServicesPicker({ propertyId, premium, marketplaceOn, categories,
           <Crown className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
           <div>
             <p className="font-semibold">ربط الخدمات متاح في خطة بريميوم — تزيد دخلك بعمولة على كل طلب</p>
+            <Link href="/owner/subscription" className="mt-1 inline-block font-semibold text-jolt hover:underline">فعّل اشتراك Jolt المميز</Link>
             {rows.some((r) => on.get(r.serviceId)) && <p className="mt-1 text-xs text-muted">يمكنك إيقاف الخدمات المفعّلة سابقاً.</p>}
           </div>
         </div>

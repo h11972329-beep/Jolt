@@ -179,3 +179,18 @@ export async function bankTransferBooking(c: pg.Client, opts: { mode?: "instant"
     (await c.query("select payment_id from public.open_bank_transfer($1)", [b.token])).rows[0].payment_id as string);
   return { ...b, payment };
 }
+
+/** Give the owner a live 14-day premium trial (as approving a first chalet would). */
+export async function activeTrial(c: pg.Client, owner: string): Promise<void> {
+  await c.query(
+    `insert into public.subscriptions (user_id, plan_id, status, current_period_start, current_period_end)
+     select $1, id, 'trialing', now(), now() + interval '14 days' from public.plans where key = 'premium'
+     on conflict (user_id) do update set plan_id = excluded.plan_id, status = 'trialing', current_period_end = excluded.current_period_end`,
+    [owner]);
+}
+
+/** End the owner's subscription (trial over, not renewed): the services marketplace closes. */
+export async function expireSubscription(c: pg.Client, owner: string): Promise<void> {
+  await activeTrial(c, owner);
+  await c.query("update public.subscriptions set status = 'expired', current_period_end = now() - interval '1 minute' where user_id = $1", [owner]);
+}

@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { as, asService, createUser, db, expectDenied, expectError } from "./helpers";
-import { completeProvider, draftProvider, insertBooking, premiumOwnerWithEnabledService, type Market } from "./fixtures";
+import { completeProvider, draftProvider, expireSubscription, insertBooking, premiumOwnerWithEnabledService, type Market } from "./fixtures";
 
 let c: pg.Client;
 beforeAll(async () => { c = await db(); });
@@ -51,7 +51,7 @@ test("guest_services lists only enabled, covered, active services of a premium c
   expect(await list()).toEqual([]);
   await c.query("update public.feature_flags set enabled = true where key = 'services_marketplace'");
 
-  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'basic') where id = $1", [m.owner]);
+  await expireSubscription(c, m.owner);
   expect(await list()).toEqual([]);
 });
 
@@ -116,7 +116,7 @@ test("the QR path refuses each broken rule with its own code", async () => {
   await c.query("update public.feature_flags set enabled = false where key = 'services_marketplace'");
   await refuse("SERVICES_CLOSED", {});
   await c.query("update public.feature_flags set enabled = true where key = 'services_marketplace'");
-  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'basic') where id = $1", [m.owner]);
+  await expireSubscription(c, m.owner);
   await refuse("SERVICES_CLOSED", {});
 });
 

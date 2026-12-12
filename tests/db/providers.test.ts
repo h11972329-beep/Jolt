@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { as, createUser, db, expectDenied, expectError, makeAdmin } from "./helpers";
-import { completeProvider, createProperty, draftProvider } from "./fixtures";
+import { activeTrial, completeProvider, createProperty, draftProvider, expireSubscription } from "./fixtures";
 
 let c: pg.Client;
 let admin: string;
@@ -136,6 +136,7 @@ test("owners pick only active services in their city, and only on premium", asyn
   const premium = (await c.query("select id from public.plans where key = 'premium'")).rows[0].id;
   const basic = (await c.query("select id from public.plans where key = 'basic'")).rows[0].id;
   await c.query("update public.users set selected_plan_id = $2 where id = $1", [owner, premium]);
+  await activeTrial(c, owner);
   const prop = await createProperty(c, owner);
 
   const list = await as(c, owner, () => c.query("select * from public.services_for_property($1)", [prop]));
@@ -154,6 +155,7 @@ test("owners pick only active services in their city, and only on premium", asyn
   await expectError(pick(owner, sy), "NOT_IN_CITY");
   await expectError(pick(owner, pending), "SERVICE_UNAVAILABLE");
   await c.query("update public.users set selected_plan_id = $2 where id = $1", [owner, basic]);
+  await expireSubscription(c, owner);
   await expectError(pick(owner, x.serviceId), "PLAN_REQUIRED");
   await pick(owner, x.serviceId, false);
 
@@ -211,7 +213,7 @@ test("admin approve re-checks completion", async () => {
 test("owner_is_premium answers only for yourself", async () => {
   const x = await approvedWithActiveService();
   const owner = await createUser(c, { role: "owner" });
-  await c.query("update public.users set selected_plan_id = (select id from public.plans where key = 'premium') where id = $1", [owner]);
+  await activeTrial(c, owner);
   const other = await createUser(c, { role: "owner" });
   const ask = async (who: string | null) => (await as(c, who, () => c.query("select public.owner_is_premium($1) as ok", [owner]))).rows[0].ok;
   expect(await ask(owner)).toBe(true);

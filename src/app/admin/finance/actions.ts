@@ -109,3 +109,18 @@ export async function rejectTransfer(_prev: ActState, fd: FormData): Promise<Act
   if (!reason) return { ok: false, message: "اكتب سبب الرفض." };
   return call("admin_reject_transfer", { p_payment: id, p_reason: reason }, "رُفض الإيصال.");
 }
+
+/** «تأكيد وتفعيل الاشتراك»: the owner's month starts (or extends) and an invoice is issued (0033). */
+export async function confirmSubscription(_prev: ActState, fd: FormData): Promise<ActState> {
+  const id = field(fd, "payment");
+  if (!UUID.test(id)) return BAD;
+  return call("admin_confirm_subscription", { p_payment: id }, "تم تفعيل الاشتراك.");
+}
+
+/** «رفض» a subscription receipt: the owner sees the reason and can upload another. */
+export async function rejectSubscription(_prev: ActState, fd: FormData): Promise<ActState> {
+  const id = field(fd, "payment"), reason = field(fd, "reason");
+  if (!UUID.test(id)) return BAD;
+  if (reason.length < 3) return { ok: false, message: "اكتب سبب الرفض." };
+  return call("admin_reject_subscription", { p_payment: id, p_reason: reason }, "رُفض الإيصال وأُبلغ المالك.");
+}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session.server";
 import { runPendingRefunds } from "@/lib/payments/service.server";
-import { loadAdminFinance } from "@/lib/admin/finance.server";
+import { loadAdminFinance, subscriptionTransfers } from "@/lib/admin/finance.server";
 import { PaymentsTable } from "@/components/admin/finance/payments-table";
 import { RefundsQueue } from "@/components/admin/finance/refunds-queue";
 import { PayoutsQueue } from "@/components/admin/finance/payouts-queue";
@@ -10,8 +10,9 @@ import { BankAccountsQueue } from "@/components/admin/finance/bank-accounts-queu
 import { DisputesPanel } from "@/components/admin/finance/disputes-panel";
 import { ManualMoneyForms } from "@/components/admin/finance/manual-money-forms";
 import { TransferReceiptsQueue } from "@/components/admin/finance/transfer-receipts-queue";
+import { SubscriptionReceiptsQueue } from "@/components/admin/finance/subscription-receipts-queue";
 import {
-  confirmTransfer, markManualRefund, openDispute, rejectTransfer, payoutAction, recordManualPayment, recordReceivable, resolveDispute, retryRefund, verifyBankAccount,
+  confirmSubscription, confirmTransfer, markManualRefund, rejectSubscription, openDispute, rejectTransfer, payoutAction, recordManualPayment, recordReceivable, resolveDispute, retryRefund, verifyBankAccount,
 } from "./actions";
 
 export const metadata: Metadata = { title: "المالية" };
@@ -23,7 +24,7 @@ export default async function AdminFinancePage() {
   await requireRole("admin");
   // Send any gateway refunds that are due before showing the queue (never throws on a gateway error).
   await runPendingRefunds().catch(() => undefined);
-  const f = await loadAdminFinance();
+  const [f, subs] = await Promise.all([loadAdminFinance(), subscriptionTransfers()]);
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -33,6 +34,10 @@ export default async function AdminFinancePage() {
       <section aria-labelledby="f-transfers" className={section}>
         <h2 id="f-transfers" className={h}>إيصالات التحويل</h2>
         <TransferReceiptsQueue rows={f.transfers} confirm={confirmTransfer} reject={rejectTransfer} />
+      </section>
+      <section aria-labelledby="f-subscriptions" className={section}>
+        <h2 id="f-subscriptions" className={h}>إيصالات الاشتراكات</h2>
+        <SubscriptionReceiptsQueue rows={subs} confirm={confirmSubscription} reject={rejectSubscription} />
       </section>
       <section aria-labelledby="f-payouts" className={section}>
         <h2 id="f-payouts" className={h}>التحويلات للملاك والمزودين</h2>

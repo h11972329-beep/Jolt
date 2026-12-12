@@ -7,6 +7,7 @@ import type { AdminPayout } from "@/components/admin/finance/payouts-queue";
 import type { AdminBankAccount } from "@/components/admin/finance/bank-accounts-queue";
 import type { AdminDispute, PayablePayment } from "@/components/admin/finance/disputes-panel";
 import type { AdminTransfer } from "@/components/admin/finance/transfer-receipts-queue";
+import type { AdminSubscriptionTransfer } from "@/components/admin/finance/subscription-receipts-queue";
 import { parseStay } from "@/lib/booking/stay";
 import { receiptSignedUrl } from "@/lib/payments/bank-transfer.server";
 
@@ -29,7 +30,7 @@ async function loadTransfers(sb: Awaited<ReturnType<typeof createServerSupabase>
     .select(`id, reference, late, is_test, created_at,
       booking:bookings(reference, stay, total, status, owner_note, property:properties(name), guest:booking_guests(name, phone)),
       receipts:transfer_receipts(file_path, superseded, created_at)`)
-    .eq("gateway", "bank_transfer").eq("status", "receipt_review").order("created_at").limit(100);
+    .eq("gateway", "bank_transfer").eq("purpose", "booking").eq("status", "receipt_review").order("created_at").limit(100);
   const rows = ((data ?? []) as unknown as TransferRaw[]).filter((p) => p.booking);
   const out = await Promise.all(rows.map(async (p) => {
     const b = p.booking!;
@@ -123,4 +124,29 @@ export async function loadAdminFinance(): Promise<AdminFinance> {
     providers: owingIds.map((id) => ({ id, name: name.get(id) ?? "—", owed: -(owed.get(id) ?? 0) })),
     transfers,
   };
+}
+
+type SubscriptionRaw = {
+  id: string; reference: string; amount: number; created_at: string;
+  payer: { full_name: string | null; email: string | null } | null; plan: { name: string } | null;
+  receipts: { file_path: string; superseded: boolean; created_at: string }[];
+};
+
+/** Owners' subscription transfers waiting for the admin, oldest first, each with a 10-minute link to its latest receipt.
+ *  Call it only behind requireRole("admin"). */
+export async function subscriptionTransfers(): Promise<AdminSubscriptionTransfer[]> {
+  const sb = await createServerSupabase();
+  const { data } = await sb.from("payments")
+    .select(`id, reference, amount, created_at,
+      payer:users!payments_payer_user_id_fkey(full_name, email), plan:plans(name),
+      receipts:transfer_receipts(file_path, superseded, created_at)`)
+    .eq("purpose", "subscription").eq("status", "receipt_review").order("created_at").limit(100);
+  return Promise.all(((data ?? []) as unknown as SubscriptionRaw[]).map(async (p) => {
+    const receipt = p.receipts.filter((r) => !r.superseded).sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
+    return {
+      paymentId: p.id, reference: p.reference, ownerName: p.payer?.full_name || null, ownerEmail: p.payer?.email ?? null,
+      planName: p.plan?.name ?? "—", amount: Number(p.amount),
+      receiptUrl: receipt ? await receiptSignedUrl(receipt.file_path) : null, uploadedAt: receipt?.created_at ?? p.created_at,
+    };
+  }));
 }

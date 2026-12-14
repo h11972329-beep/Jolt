@@ -31,15 +31,25 @@ language sql stable security definer set search_path = public as $$
     where p.id = p_product and p.status = 'published')
 $$;
 
+-- Whether the product's partner terms still apply (offer_valid_until not passed, Riyadh day).
+create or replace function public.product_terms_live(p_product uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select p.offer_valid_until is null or p.offer_valid_until >= (now() at time zone 'Asia/Riyadh')::date
+                   from public.supplier_products p where p.id = p_product), false)
+$$;
+
 -- The unit with the lowest subscriber price (variants considered) and its base price.
+-- Once the partner terms expire, partner prices stop applying and the base price is the price.
 create or replace function public.product_best_unit(p_product uuid, out sub_price bigint, out base_price bigint)
 language sql stable security definer set search_path = public as $$
-  select coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price),
+  with t as (select public.product_terms_live(p_product) live)
+  select coalesce(case when t.live then coalesce(v.partner_price, p.partner_price) end, v.base_price, p.base_price),
          coalesce(v.base_price, p.base_price)
   from public.supplier_products p
+  cross join t
   left join public.product_variants v on v.product_id = p.id
   where p.id = p_product
-  order by coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price) nulls last
+  order by coalesce(case when t.live then coalesce(v.partner_price, p.partner_price) end, v.base_price, p.base_price) nulls last
   limit 1
 $$;
 
@@ -57,6 +67,7 @@ create or replace function public.product_free(p_product uuid, p_kind public.off
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.partner_offers f where f.product_id = p_product and f.kind = p_kind and f.active
                    and not f.admin_flag and f.starts_at <= now() and (f.ends_at is null or f.ends_at > now()))
+    and public.product_terms_live(p_product)
 $$;
 
 -- 4. The catalogue: visible products serving the city, filtered, sorted, paged.
@@ -99,6 +110,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   p public.supplier_products;
   s public.suppliers;
+  live boolean;
 begin
   perform public.require_partner_pricing();
   if not public.product_visible(p_product) then
@@ -106,19 +118,20 @@ begin
   end if;
   select * into p from public.supplier_products where id = p_product;
   select * into s from public.suppliers where id = p.supplier_id;
+  live := public.product_terms_live(p.id);
   return jsonb_build_object(
     'product', jsonb_build_object(
       'id', p.id, 'name', p.name, 'brand', p.brand, 'category_id', p.category_id,
       'category', (select name from public.supplier_categories where id = p.category_id),
       'description', p.description, 'specs', p.specs, 'video_url', p.video_url,
-      'base_price', p.base_price, 'partner_price', p.partner_price, 'price_type', p.price_type,
+      'base_price', p.base_price, 'partner_price', case when live then p.partner_price end, 'price_type', p.price_type,
       'show_negotiable', p.show_negotiable or p.price_type = 'negotiable',
       'prices_include_vat', p.prices_include_vat, 'min_order_qty', p.min_order_qty, 'warranty', p.warranty,
       'sale_terms', p.sale_terms, 'return_policy', p.return_policy, 'offer_valid_until', p.offer_valid_until,
       'installation_available', p.installation_available, 'published_at', p.published_at),
     'images', coalesce((select jsonb_agg(i.path order by i.is_cover desc, i.sort_order) from public.product_images i where i.product_id = p.id), '[]'),
     'variants', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'base_price', v.base_price,
-        'partner_price', v.partner_price, 'stock_status', i.stock_status, 'quantity', i.quantity) order by v.sort_order, v.name)
+        'partner_price', case when live then v.partner_price end, 'stock_status', i.stock_status, 'quantity', i.quantity) order by v.sort_order, v.name)
       from public.product_variants v left join public.product_inventory i on i.variant_id = v.id
       where v.product_id = p.id), '[]'),
     'stock', (select jsonb_build_object('status', i.stock_status, 'quantity', i.quantity) from public.product_inventory i
@@ -127,7 +140,7 @@ begin
         'min_qty', o.min_qty, 'ends_at', o.ends_at) order by o.kind)
       from public.partner_offers o where o.product_id = p.id and o.active and not o.admin_flag
         and o.starts_at <= now() and (o.ends_at is null or o.ends_at > now())
-        and (p.offer_valid_until is null or p.offer_valid_until >= (now() at time zone 'Asia/Riyadh')::date)), '[]'),
+        and live), '[]'),
     'cities', coalesce((select jsonb_agg(jsonb_build_object('city_id', c.city_id, 'name_ar', ci.name_ar,
         'delivery_available', c.delivery_available, 'delivery_fee', c.delivery_fee,
         'installation_available', c.installation_available, 'installation_fee', c.installation_fee,
@@ -195,7 +208,7 @@ begin
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
-  foreach f in array array['public.require_partner_pricing()', 'public.product_visible(uuid)', 'public.product_best_unit(uuid)',
+  foreach f in array array['public.require_partner_pricing()', 'public.product_visible(uuid)', 'public.product_best_unit(uuid)', 'public.product_terms_live(uuid)',
     'public.product_stock(uuid)', 'public.product_free(uuid, public.offer_kind)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;

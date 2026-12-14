@@ -146,3 +146,41 @@ test("anon cannot call the catalogue RPCs", async () => {
   await expectDenied(q(null, "select public.partner_product(gen_random_uuid(), 1)"));
   await expectDenied(q(null, "select public.has_partner_pricing()"));
 });
+
+test("after offer_valid_until the partner price and offers stop applying in the catalogue and on the product page", async () => {
+  const s = await approvedSupplier(c);
+  const id = await publishedProduct(c, s, { base_price: 500000, partner_price: 420000 });
+  await q(s.user, "select public.save_offer(null, $1, $2)", [id, { kind: "free_delivery" }]);
+  await expireTerms(id, 3);
+  const owner = await trialOwner();
+  const row = (await catalogue(owner, s.cityId)).find((r) => r.id === id)!;
+  expect(Number(row.sub_price)).toBe(500000);
+  expect(row.free_delivery).toBe(false);
+  const [{ p }] = await q(owner, "select public.partner_product($1, $2) p", [id, s.cityId]);
+  expect(p.product.partner_price).toBeNull();
+  expect(p.offers).toEqual([]);
+  expect(p.benefit.badge).toBe(false);
+});
+
+test("after offer_valid_until variant partner prices stop applying too", async () => {
+  const s = await approvedSupplier(c);
+  const { completeProduct } = await import("./fixtures");
+  const id = await completeProduct(c, s, { base_price: null, partner_price: null, price_type: "from" });
+  await q(s.user, "select public.save_product_variants($1, $2)",
+    [id, JSON.stringify([{ name: "صغير", base_price: 30000, partner_price: 25000, stock_status: "in_stock" }])]);
+  await c.query("update public.feature_flags set enabled = false where key = 'supplier_product_prereview'");
+  try { await q(s.user, "select public.publish_product($1)", [id]); }
+  finally { await c.query("update public.feature_flags set enabled = true where key = 'supplier_product_prereview'"); }
+  await expireTerms(id, 1);
+  const owner = await trialOwner();
+  expect(Number((await catalogue(owner, s.cityId)).find((r) => r.id === id)!.sub_price)).toBe(30000);
+  const [{ p }] = await q(owner, "select public.partner_product($1, $2) p", [id, s.cityId]);
+  expect(p.variants[0].partner_price).toBeNull();
+});
+
+// Sets offer_valid_until in the past as an old row would hold it; the save RPCs refuse past dates.
+async function expireTerms(id: string, days: number) {
+  await c.query("set session_replication_role = replica");
+  try { await c.query("update public.supplier_products set offer_valid_until = current_date - $2::int where id = $1", [id, days]); }
+  finally { await c.query("set session_replication_role = origin"); }
+}

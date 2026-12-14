@@ -290,7 +290,7 @@ begin
   return paths;
 end $$;
 
--- 8. Attachments: a private bucket. The server uploads with the service role after checking the caller; participants read.
+-- 8. Attachments: a private bucket. The browser uploads through signed links the server issues after the checks; participants read.
 create or replace function public.can_read_inquiry_object(name text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
 declare

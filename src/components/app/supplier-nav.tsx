@@ -1,11 +1,12 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { Home, LifeBuoy, ListChecks, Package, PackagePlus, Settings } from "lucide-react";
+import { Home, Inbox, LifeBuoy, ListChecks, Package, PackagePlus, Settings } from "lucide-react";
 import { AreaNav, type NavItem } from "@/components/app/area-nav";
 
 const ITEMS: { label: string; icon: NavItem["icon"]; href: string; prefix?: string; exact?: boolean }[] = [
   { label: "الرئيسية", icon: Home, href: "/supplier", exact: true },
   { label: "المنتجات", icon: Package, href: "/supplier/products", prefix: "/supplier/products" },
+  { label: "مركز العملاء والطلبات", icon: Inbox, href: "/supplier/inbox", prefix: "/supplier/inbox" },
   { label: "إضافة منتج", icon: PackagePlus, href: "/supplier/products/new", exact: true },
   { label: "إعداد المتجر", icon: ListChecks, href: "/supplier/onboarding/profile", prefix: "/supplier/onboarding" },
   { label: "إعدادات المتجر", icon: Settings, href: "/supplier/settings" },

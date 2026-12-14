@@ -1,6 +1,7 @@
 /** Arabic copy for the codes the supplier RPCs raise (0038, 0039). */
 const MESSAGES: Record<string, string> = {
   NOT_SUPPLIER: "هذا الحساب ليس حساب مورد",
+  HAS_INQUIRIES: "لا يمكن حذف منتج عليه استفسارات، يمكنك إخفاؤه بدلاً من ذلك",
   NOT_YOUR_PRODUCT: "لم نجد هذا المنتج في متجرك",
   ADMIN_ONLY: "هذا الإجراء من صلاحية فريق Jolt",
   BAD_CITY: "اختر مدينة من القائمة",

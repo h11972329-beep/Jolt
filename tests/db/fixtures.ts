@@ -233,3 +233,20 @@ export async function approvedSupplier(c: pg.Client): Promise<{ user: string; su
   await as(c, admin, () => c.query("select public.admin_review_supplier($1, 'approve', null)", [s.supplierId]));
   return { ...s, admin };
 }
+
+export const PRODUCT = {
+  name: "جلسة خارجية 5 مقاعد", brand: "الراحة", description: "جلسة خارجية مقاومة للشمس والماء مع وسائد قابلة للغسل.",
+  specs: [{ label: "الخامة", value: "ألمنيوم" }], base_price: 500000, partner_price: 420000, price_type: "fixed",
+  min_order_qty: 1, stock_status: "in_stock", warranty: "سنتان", sale_terms: "يُسلّم بعد تأكيد الطلب والتحويل.",
+  return_policy: "يُسترجع خلال 7 أيام إن لم يُستخدم.",
+};
+
+/** A complete product (with one photo) owned by supplier `s`; not published. */
+export async function completeProduct(c: pg.Client, s: { user: string; supplierId: string }, extra: Record<string, unknown> = {}): Promise<string> {
+  const cat = (await c.query("select id from public.supplier_categories where slug = 'furniture'")).rows[0].id;
+  return as(c, s.user, async () => {
+    const id = (await c.query("select public.save_product(null, $1) id", [{ ...PRODUCT, category_id: cat, ...extra }])).rows[0].id as string;
+    await c.query("select public.set_product_images($1, $2)", [id, [`${s.supplierId}/${id}/a.webp`]]);
+    return id;
+  });
+}

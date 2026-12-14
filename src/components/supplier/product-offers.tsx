@@ -7,23 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { FieldError } from "@/components/ui/input";
 import { SelectField, StepFooter, TextField, pick, useSavedToast } from "@/components/onboarding/fields";
 import { toast } from "@/components/ui/toaster";
-import { formatSAR } from "@/lib/money";
+import { offerText } from "@/lib/supplier/offer-text";
 import { OFFER_KINDS, OFFER_LABEL, type OfferKind } from "@/lib/supplier/product-schemas";
 import { deleteOffer, toggleOffer } from "@/app/supplier/products/actions";
 import type { Offer } from "@/lib/supplier/products.server";
 import type { StepState } from "@/app/owner/onboarding/actions";
 
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { dateStyle: "medium", timeZone: "Asia/Riyadh" }).format(new Date(iso)) : null);
-
-export function offerText(o: Pick<Offer, "kind" | "value" | "valueKind" | "minQty">): string {
-  switch (o.kind) {
-    case "percent": return `خصم ${o.value}%`;
-    case "amount": return `خصم ${formatSAR(o.value ?? 0)}`;
-    case "special_price": return `سعر خاص ${formatSAR(o.value ?? 0)}`;
-    case "quantity": return `عند شراء ${o.minQty} فأكثر: خصم ${o.valueKind === "amount" ? formatSAR(o.value ?? 0) : `${o.value}%`} للقطعة`;
-    default: return OFFER_LABEL[o.kind];
-  }
-}
 
 /** The product's offers and a form to add one. Only real, dated offers show on the badge. */
 export function ProductOffers({ productId, offers, action, installation }: {

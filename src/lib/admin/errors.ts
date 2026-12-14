@@ -8,6 +8,9 @@ const MESSAGES: Record<string, string> = {
   SUBJECT_INVALID: "اكتب عنواناً من 3 إلى 120 حرفاً.",
   BODY_INVALID: "اكتب التفاصيل في 10 إلى 2000 حرف.",
   TOO_MANY_OPEN: "لديك ثلاث شكاوى مفتوحة، انتظر الرد عليها أولاً.",
+  NAME_TAKEN: "يوجد قسم بهذا الاسم.",
+  NAME_INVALID: "اكتب اسم القسم (2–60 حرفاً).",
+  OFFER_OVERLAP: "يوجد عرض آخر فعّال من النوع نفسه في هذه الفترة.",
   RESOLUTION_REQUIRED: "اكتب الرد على الشكوى (3 أحرف على الأقل).",
 };
 const FALLBACK = "تعذر تنفيذ العملية، حاول مرة أخرى.";

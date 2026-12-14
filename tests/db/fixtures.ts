@@ -250,3 +250,15 @@ export async function completeProduct(c: pg.Client, s: { user: string; supplierI
     return id;
   });
 }
+
+/** A complete product of supplier `s`, published at once (pre-review switched off for the call). */
+export async function publishedProduct(c: pg.Client, s: { user: string; supplierId: string }, extra: Record<string, unknown> = {}): Promise<string> {
+  const id = await completeProduct(c, s, extra);
+  await c.query("update public.feature_flags set enabled = false where key = 'supplier_product_prereview'");
+  try {
+    await as(c, s.user, () => c.query("select public.publish_product($1)", [id]));
+  } finally {
+    await c.query("update public.feature_flags set enabled = true where key = 'supplier_product_prereview'");
+  }
+  return id;
+}

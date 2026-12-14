@@ -90,3 +90,9 @@ describe("notification templates", () => {
     expect(notificationText("subscription_rejected", { reason: "المبلغ ناقص" }).body).toContain("المبلغ ناقص");
   });
 });
+
+test("inquiry notifications open the right conversation for each side", () => {
+  expect(notificationText("inquiry_new", { inquiry_id: "i1", name: "جلسة", owner_name: "علي" }).href).toBe("/supplier/inbox/i1");
+  expect(notificationText("inquiry_message", { inquiry_id: "i1", name: "جلسة", from: "supplier" }).href).toBe("/owner/partners/inquiries/i1");
+  expect(notificationText("inquiry_message", { inquiry_id: "i1", name: "جلسة", from: "owner" }).href).toBe("/supplier/inbox/i1");
+});

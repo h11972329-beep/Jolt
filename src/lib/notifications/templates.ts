@@ -77,6 +77,14 @@ const TEMPLATES: Record<string, Template> = {
   product_approved: (p) => ({ title: "تم نشر منتجك", body: `اعتمد فريق Jolt المنتج${named(p)} وأصبح منشوراً.`, href: productHref(p) }),
   product_rejected: (p) => ({ title: "منتجك يحتاج تعديلات", body: `لم يُعتمد المنتج${named(p)}.${extra("الملاحظة", p.note)}`, href: productHref(p) }),
   product_suspended: (p) => ({ title: "تم إيقاف منتجك", body: `أوقف فريق Jolt المنتج${named(p)}.${extra("السبب", p.note)}`, href: productHref(p) }),
+  inquiry_new: (p) => ({ title: "استفسار جديد عن منتجك", body: `${str(p.owner_name) || "مالك شاليه"} يستفسر عن${named(p)}.`,
+    href: str(p.inquiry_id) ? `/supplier/inbox/${encodeURIComponent(str(p.inquiry_id))}` : "/supplier/inbox" }),
+  inquiry_message: (p) => {
+    const toOwner = str(p.from) === "supplier";
+    const base = toOwner ? "/owner/partners/inquiries" : "/supplier/inbox";
+    return { title: toOwner ? "رد جديد من المورد" : "رسالة جديدة من مالك شاليه", body: `رسالة جديدة في الاستفسار عن${named(p)}.`,
+      href: str(p.inquiry_id) ? `${base}/${encodeURIComponent(str(p.inquiry_id))}` : base };
+  },
   product_reinstated: (p) => ({ title: "أُعيد نشر منتجك", body: `أُعيد نشر المنتج${named(p)}.`, href: productHref(p) }),
 
   // Admin

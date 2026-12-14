@@ -6,7 +6,8 @@ beforeAll(async () => { browser = await chromium.launch(); });
 afterAll(async () => browser?.close());
 
 for (const path of ["/supplier", "/supplier/products", "/supplier/products/new", "/supplier/onboarding/profile", "/supplier/settings",
-  "/admin/suppliers", "/admin/suppliers/products", "/admin/suppliers/categories"]) {
+  "/admin/suppliers", "/admin/suppliers/products", "/admin/suppliers/categories",
+  "/owner/partners", "/owner/partners/inquiries", "/supplier/inbox", "/admin/plans"]) {
   test(`signed-out visit to ${path} goes to login with next`, async () => {
     const page = await browser.newPage();
     await page.goto(`${BASE}${path}`);

@@ -1,0 +1,380 @@
+# Jolt Partner Pricing (أسعار شركاء Jolt) — design
+
+Approved in conversation on 2026-12-14. This document covers the whole programme at the level of decisions, and
+**Phase 1 (suppliers and products)** in full. Later phases get their own design section before they are planned.
+
+## Intent
+
+A business-to-business marketplace inside Jolt. Suppliers, factories and companies run their own store: products,
+photos, prices, stock, cities, delivery and installation fees, warranty and terms. Chalet owners who subscribe to
+Jolt browse those products, then **ask, buy or negotiate** from one place. Jolt provides the platform and the access
+to owners. It is not the seller and holds no money.
+
+Why: it makes the owner's Jolt subscription worth more (better prices on what a chalet needs), and it opens future
+revenue (commission on completed orders, supplier subscriptions, promoted listings, group buying, Jolt Supply)
+without charging anyone today.
+
+## Decisions taken by the owner of Jolt
+
+- **Payment for purchases: directly to the supplier.** The owner transfers to the supplier's bank account and
+  uploads the receipt, and the supplier confirms receipt. Jolt never collects, splits or holds money in this
+  version. (Phase 3.)
+- **Who sees the section:** every owner with a live subscription (trial or paid) on a plan that includes it. The
+  platform admin decides which plans include it with the plan feature `partner_pricing`. It is on for both current
+  plans by default. (Phase 2.)
+- **No commission and no supplier fees** in this version. The data model leaves room for them.
+- **Tourism-licence work is postponed;** it is not part of this programme.
+
+## Non-goals and anti-goals
+
+- **Do not touch stays, bookings, the guest services marketplace or their payments.** This is a separate module with
+  its own tables, routes and role.
+- **No demo screens or dead buttons.** A phase ships only what works end to end against the database. A
+  dashboard counter appears when the phase that fills it ships.
+- **Anti-goals:**
+  - A price shown as final before delivery and installation are counted.
+  - A "Jolt Partner Price" badge without a real, checkable benefit.
+  - A price that changes after the owner agreed, without the owner agreeing again.
+  - An inquiry or a negotiation that takes payment.
+  - A supplier seeing another supplier's data, or an owner seeing another owner's conversations or orders.
+
+## Phases
+
+1. **Suppliers and products** (this document):
+   - supplier role, signup and admin approval;
+   - the supplier's store, cities, delivery and installation rates;
+   - products with photos, variants, stock and terms;
+   - partner offers and the badge;
+   - the admin queues and categories.
+2. **Owner catalogue and inquiries:**
+   - the «أسعار شركاء Jolt» section for subscribed owners: categories, city first, product cards and a product page;
+   - «استفسر عن المنتج»: a conversation with attachments and notifications on both sides;
+   - the `partner_pricing` plan feature and its admin toggle;
+   - product views;
+   - the supplier's «مركز العملاء والطلبات», with the inquiries tab.
+3. **Purchase:**
+   - «اشترِ المنتج»: checkout with quantity, city, delivery, installation, VAT, total, delivery date, warranty and terms;
+   - supplier confirmation when the price or stock is not confirmed;
+   - direct bank transfer to the supplier, with a receipt the supplier confirms;
+   - the 11 order states and their status history;
+   - order tracking for the owner;
+   - the orders tab.
+4. **Negotiation:**
+   - «تفاوض على السعر»: offers and counter-offers, all kept with their times;
+   - agreement creates a binding final quote (`supplier_quotes`) with a validity date;
+   - «تأكيد الشراء» turns that quote into a phase-3 order;
+   - the negotiations tab.
+5. **Admin oversight:**
+   - monitoring of inquiries, negotiations and orders;
+   - complaints and disputes;
+   - supplier reviews and performance;
+   - misleading-offer flags;
+   - the supplier agreement and future-commission settings;
+   - city management.
+
+Each phase is merged and deployed on its own.
+
+---
+
+## Phase 1 — suppliers and products
+
+### Roles and access
+
+- **New role:** `supplier` in `app_role`, labelled «مورد».
+- **New area:** `/supplier`, which the proxy protects and whose layout runs `requireRole("supplier")`.
+  - Admins can open it, as with every other area.
+  - `homeForRoles` order: super_admin > provider > supplier > owner.
+- **Signup:**
+  - `/signup?role=supplier`, which the signup trigger accepts.
+  - A marketing page `/suppliers` («انضم كمورد لشركاء Jolt»).
+  - The new flag `supplier_signup` gates signup. It is **on** by default, so suppliers can start filling
+    the catalogue before owners see it.
+- **Rename for clarity:** the admin flag label «تسجيل الموردين», which today controls *service-provider* signup,
+  becomes «تسجيل مقدمي الخدمات». «مورد» now means supplier only.
+- **Team members:** `supplier_users(supplier_id, user_id, member_role 'owner'|'staff')`.
+  - The signing-up user is the supplier's `owner` member.
+  - Inviting staff is not built in phase 1, but every access rule checks membership, not a single user id.
+- **Admin rights stay separate:**
+  - every admin action is an `admin_*` RPC that checks `is_admin()`;
+  - a supplier can never call one;
+  - an admin acting in `/supplier` acts through admin RPCs.
+
+### Supplier lifecycle
+
+- **States:** `draft` → `pending_review` → `approved` | `returned` (with a note), and `approved` ↔ `suspended`.
+  Same semantics as service providers.
+- **Onboarding profile.** Required fields:
+  - trade name (shown to owners);
+  - legal name;
+  - commercial registration number (10 digits);
+  - contact phone and email;
+  - main city;
+  - about (20–1000 chars).
+
+  Optional fields: VAT number (15 digits, starting and ending with 3), logo.
+
+  Store defaults: default warranty text, sale terms, return and exchange policy. A product starts from these defaults.
+- **Service areas** (`supplier_service_areas`), one row per city served:
+  - `delivery_available`, `delivery_fee` (halalas);
+  - `installation_available`, `installation_fee` (halalas);
+  - `lead_days_min`, `lead_days_max`.
+  - The main city counts only if it is listed.
+- **Submitting for review requires:** the complete profile, at least one service area, and the sale and return terms.
+- **Admin decisions:**
+  - Approve, return with a note, suspend or reinstate.
+  - Each notifies the supplier (in-app and email). Templates: `supplier_approve`, `supplier_return`,
+    `supplier_suspend`, `supplier_reinstate`.
+  - A suspended supplier's products disappear from every owner-facing surface. Its data is kept.
+- **Products before approval:** a supplier can create and edit drafts, but cannot publish until approved.
+
+### Categories
+
+`supplier_categories(id, name, slug, sort_order, active)`:
+
+- **Admin-managed:** add, rename, reorder, hide.
+- **Seeded:**
+  - الأثاث والجلسات
+  - الأجهزة الكهربائية
+  - المكيفات والتبريد
+  - الشاشات والإلكترونيات
+  - مستلزمات المطابخ
+  - المفروشات والضيافة
+  - المسابح ومعداتها
+  - التجهيزات الخارجية
+  - الصيانة وقطع الغيار
+  - مستلزمات تشغيل الشاليهات
+- **Hiding a category** hides it from new product forms and from owners. Its products stay assigned.
+
+### Products
+
+`supplier_products`, owned by one supplier.
+
+**Content**
+- name (3–120);
+- category;
+- brand (optional);
+- description (20–4000);
+- technical specs: a list of label/value pairs, up to 30;
+- optional video URL (https, YouTube or Vimeo);
+- photos: 1–10, cover first, in `product_images`.
+
+**Price**
+- `base_price` (optional, halalas): the supplier's normal price.
+- `partner_price` (optional): the price for Jolt subscribers.
+- `price_type`:
+  - `fixed` (ثابت): at least one of the two prices is required.
+  - `from` (يبدأ من): at least one price, shown as «يبدأ من».
+  - `negotiable` (قابل للتفاوض): prices optional.
+- `show_negotiable` (the «إظهار المنتج بسعر قابل للتفاوض» switch): tells owners the price can be negotiated. It can
+  be on with any price type; `negotiable` implies it.
+- `prices_include_vat` (boolean, default true). VAT is 15% and is shown and charged in phase 3.
+- `partner_price < base_price` must hold when both are set. A partner price equal to or above the base price is
+  refused («سعر المشترك يجب أن يكون أقل من السعر الأساسي»).
+
+**Stock and limits**
+- `stock_status`: in_stock «متوفر», low «كمية محدودة», out «غير متوفر», on_order «حسب الطلب».
+- The quantity and stock live in `product_inventory`, one row per product (or per variant when variants exist).
+- `min_order_qty` (≥ 1).
+- `offer_valid_until` (optional date): the partner price and offers stop applying after it.
+
+**Variants** (`product_variants`, optional, up to 30)
+- name, e.g. «رمادي / 3 مقاعد»;
+- optional SKU;
+- optional own base and partner prices, with the same rule;
+- own stock row.
+
+**Delivery and installation**
+- The defaults come from the supplier's service areas.
+- Per-product, per-city overrides:
+  - `supplier_shipping_rates(product_id, city_id, fee, lead_days_min, lead_days_max)`;
+  - `supplier_installation_rates(product_id, city_id, available, fee)`.
+- The cities a product serves are the supplier's service areas, optionally narrowed by a product-level
+  `excluded_city_ids`. (My call: simpler than a full per-product city list, and the common case is "everywhere I
+  serve".)
+- `installation_available` on the product. Installation fees apply only where it is true.
+
+**After-sale**
+- warranty (text, e.g. «سنتان على المحرك», or «بدون ضمان»);
+- delivery lead time (from the rates);
+- sale terms and return/exchange policy. Prefilled from the store defaults; required.
+
+**States**
+- `draft`;
+- `pending_review`;
+- `published`;
+- `hidden` (by the supplier);
+- `rejected` (with a note);
+- `suspended` (by the admin).
+
+**Publishing**
+- Publishing requires every required field, at least one photo, at least one served city, and an approved supplier.
+  A database check returns the list of what is missing. The form shows it as «أكمل قبل النشر: …».
+- The review policy is the new flag `supplier_product_prereview`, **on** by default:
+  - **On:** «نشر» sends the product to `pending_review`, and an admin approves or rejects it with a note.
+  - **Off:** the product publishes at once, and the admin can suspend it afterwards.
+- After a published product changes, it stays published in both cases. Edits to price, partner price and offers are
+  logged in `product_price_history` for misleading-discount checks in phase 5.
+- **Delete:** a product with no inquiries or orders is deleted outright, with its storage objects. A product that has
+  them can only be hidden. In phase 1 none have them.
+
+### Partner offers and the badge
+
+`partner_offers(product_id, kind, value, min_qty, starts_at, ends_at, active, admin_flag)`.
+
+**Kinds**
+- `percent`: 1–90 %.
+- `amount`: a fixed reduction (halalas), below the price it applies to.
+- `special_price`: below the base price.
+- `free_delivery`.
+- `free_installation`: only if installation is available.
+- `quantity`: «عند شراء N فأكثر» with a percent or amount.
+
+**Validity**
+- An offer has a window. `ends_at` is required for `percent`, `amount` and `special_price` («عرض لفترة محدودة»).
+- An offer is live when `active` is true, it is inside its window, the product is published and the supplier is
+  approved.
+
+**The badge «Jolt Partner Price» shows only when a real benefit exists:**
+- `partner_price < base_price` (and `offer_valid_until` not passed); or
+- a live offer of a price kind computed against a stated `base_price`; or
+- a live free delivery or free installation offer where the normal fee is above zero in at least one served city.
+
+One database function, `product_partner_benefit(product)`, returns the badge flag and the documented saving. Owners
+never see a computed saving without a base price to compare against.
+
+**Admin control of the badge**
+- The admin can remove the badge from a product (`badge_blocked` with a note), for example for a misleading price.
+- The admin can flag an offer, which stops it.
+
+### Supplier dashboard (phase 1)
+
+- **Home:**
+  - counters for total, published, unpublished (draft, hidden, rejected) and waiting for review;
+  - the store's state (draft, under review, approved, returned with its note, suspended);
+  - a checklist that leads the supplier through profile, cities, first product and publish.
+- **Views, inquiries, orders and negotiations** join the home page in the phase that creates them. No zero
+  placeholders before that.
+- **Products list:**
+  - search by name;
+  - filter by state and category;
+  - actions: edit, publish, hide or show, delete;
+  - each row shows its badge state («شارة شريك Jolt فعّالة» or why not).
+- **Product form:**
+  - sections in this order: البيانات، الصور، السعر، المخزون، التوصيل والتركيب، الضمان والشروط، العروض;
+  - saves as a draft at any point;
+  - loading, error and success states on every action;
+  - every input validated with Zod on the server and the same messages on the client.
+- **Store settings:** the profile, the service areas, and the default terms.
+
+### Admin (phase 1)
+
+`/admin/suppliers`, with:
+
+- **Supplier queue:** pending first, then all with filters; open a supplier to see the profile and service areas;
+  approve, return with a note, suspend, reinstate.
+- **Product review queue:** used when pre-review is on. Product preview with photos, prices, offers and terms;
+  approve or reject with a note; suspend any product; block the badge.
+- **Categories:** add, rename, reorder, hide.
+- **The two flags:** `supplier_signup` and `supplier_product_prereview` appear on the existing flags page.
+
+### Storage
+
+- New public bucket `supplier-media`:
+  - images: webp, jpeg, png, avif, 5 MB;
+  - path `<supplier uuid>/<product uuid>/<file>`, plus `<supplier uuid>/logo/<file>` for the logo.
+- **Writes:** only members of that supplier, or an admin, through `can_write_supplier_object(name)`. This is the same
+  pattern as `service-images`.
+- **Reads:** the bucket is public, as service images are. Paths are unguessable UUIDs, and nothing of a draft
+  product is reachable through the app until it is published.
+
+### Security rules (enforced in Postgres, tested)
+
+- **Supplier members:** read and write only rows of their own supplier: supplier, service areas, products, images,
+  variants, inventory, rates, offers, price history.
+  - Writes go through RLS policies or RPCs that re-check membership.
+  - Status columns (supplier status, product published, rejected or suspended, `badge_blocked`, `admin_flag`) can be
+    changed only by the proper RPC.
+- **Owners (phase 2):** published products of approved suppliers, through RPCs that return only owner-safe columns.
+  In phase 1 no owner surface exists.
+- **Admins:** everything, through RLS `is_admin()` and admin RPCs.
+- **Anonymous users:** nothing.
+
+### Notifications
+
+Every one is in-app and email, using the existing outbox and templates:
+
+- **To the supplier:** `supplier_approve`, `supplier_return`, `supplier_suspend`, `supplier_reinstate`,
+  `product_approved`, `product_rejected`, `product_suspended`.
+- **To admins:** `supplier_submitted` and `product_submitted`, in-app only.
+
+### Future-proofing (data only, no behaviour)
+
+- `suppliers.commission_pct` (nullable, unused) and `suppliers.agreement_accepted_at` (set when the supplier ticks the
+  supplier terms at submit).
+- `supplier_products.featured_until` (nullable, unused) for promoted listings later.
+- No fee, charge or invoice is created for suppliers.
+
+### What is left to the builder
+
+- Exact component split and visual details. Keep Jolt's look:
+  - purple primary, blue interactive, green success;
+  - #F7F6F1 background, white cards;
+  - RTL, mobile first.
+- Indexes and constraint names.
+- Wording of helper texts not quoted here. Keep it short Arabic in the existing tone.
+
+### Calls made after the builder check (my calls, marked for review)
+
+1. **Offers and the badge.**
+   - **The subscriber price** is `partner_price` when set, else `base_price`. Every price offer (`percent`, `amount`,
+     `special_price`, `quantity`) applies to the subscriber price.
+   - **No stacking:** a product has at most one live price offer at a time, so overlapping price offers are
+     refused. Separately, it can have one free-delivery and one free-installation offer.
+   - **`quantity` offers** need no `ends_at`.
+   - **`offer_valid_until`** caps everything: an offer's `ends_at` may not be later than it.
+   - **The documented saving** is `base_price` minus the best unit subscriber price for one unit, in halalas and %.
+     It is null when there is no `base_price`.
+     - Quantity offers are reported separately as «وفّر X عند شراء N فأكثر».
+     - Free delivery and free installation are reported as labels («توصيل مجاني»), with no amount, because fees vary
+       by city.
+2. **Variants.**
+   - **Prices:** a variant's own prices override the product's; a missing variant price falls back to the product's.
+   - **Publishing** checks the `price_type` rule on each variant's effective price.
+   - **Stock:** when variants exist, stock is per variant (one inventory row each) and the product row's stock is
+     not used.
+   - **Offers** apply to all variants.
+   - **The badge** is per product: shown when any variant qualifies, with the saving shown as «حتى …».
+3. **Fees.**
+   - **Units:** `delivery_fee` is per order (one delivery per supplier order). `installation_fee` is per unit.
+     The form labels say so: «رسوم التوصيل للطلب», «رسوم التركيب للقطعة».
+   - **Product rates cannot enable what the city disables.** Delivery is possible only in served cities with
+     `delivery_available`. A product shipping row changes only fee and days.
+   - **Installation** is possible where the product has `installation_available` **and** the city allows it. A
+     product installation row can turn it off for that city or change the fee; it cannot turn it on where the
+     city's service area does not offer installation.
+4. **Admins and `/supplier`.**
+   - Admins do not edit a supplier's store.
+   - `/admin/suppliers/[id]` is a read-only view of the profile, cities and products, with the admin actions only
+     (status, product approval or suspension, badge block).
+   - An admin opening `/supplier` without a supplier record sees «هذا الحساب ليس حساب مورد», as `/provider` behaves.
+5. **Stock quantity.**
+   - The quantity is optional.
+   - `stock_status` is set by the supplier, except that a quantity of 0 forces `out`, by a trigger.
+   - Phase 3 decides whether confirmed orders decrement it; phase 1 never changes it on its own.
+6. **One role per account, as today.** A chalet owner who is also a supplier signs up for the store with another
+   email. Adding a role to an existing account is a later improvement.
+7. **The supplier agreement.**
+   - A short page `/suppliers/terms` («شروط الموردين», version `v1`). It states only the rules the owner of Jolt
+     gave:
+     - the supplier is responsible for the accuracy of specs, prices, stock, delivery and warranty;
+     - prices do not change after the customer agrees without new agreement;
+     - discounts must be real;
+     - Jolt is the platform, not the seller, and holds no payments;
+     - no fees or commission in this version, and any future fee needs notice and new acceptance.
+   - Ticking it at submit stores `agreement_accepted_at` and `agreement_version`.
+   - **Flagged for a legal review** by the owner of Jolt before marketing to suppliers.
+8. **Identity fields lock after approval.** Trade name, legal name, CR number and VAT number cannot be changed by
+   the supplier once approved. The settings page shows «لتعديلها تواصل مع دعم Jolt». Everything else stays editable.
+9. **VAT.**
+   - A supplier with no VAT number is not VAT-registered. Its prices carry no VAT and the VAT switch is hidden.
+   - With a VAT number, `prices_include_vat` decides whether 15% is inside or added (phase 3).

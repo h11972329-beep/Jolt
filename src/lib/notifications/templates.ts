@@ -24,6 +24,7 @@ const day = (v: unknown): string => {
   const d = new Date(str(v));
   return str(v) && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 };
+const productHref = (p: Payload) => (str(p.product_id) ? `/supplier/products/${encodeURIComponent(str(p.product_id))}` : "/supplier/products");
 const plain = (title: string, body: (p: Payload) => string, href: string | null = null): Template => (p) => ({ title, body: body(p), href });
 
 const TEMPLATES: Record<string, Template> = {
@@ -68,7 +69,19 @@ const TEMPLATES: Record<string, Template> = {
   service_approved: provider("تم اعتماد خدمتك", (p) => `تم اعتماد الخدمة${named(p)} وأصبحت ظاهرة للضيوف.`, "/provider/services"),
   service_rejected: provider("لم تُعتمد خدمتك", (p) => `لم تُعتمد الخدمة${named(p)}.${extra("الملاحظة", p.note)}`, "/provider/services"),
 
+  // Supplier (Jolt Partner Pricing)
+  supplier_approve: plain("تم اعتماد متجرك", (p) => `تم اعتماد متجر${named(p)} في أسعار شركاء Jolt. يمكنك نشر منتجاتك الآن.`, "/supplier"),
+  supplier_return: plain("متجرك يحتاج تعديلات", (p) => `أعاد فريق Jolt متجرك للتعديل.${extra("الملاحظة", p.note)}`, "/supplier/onboarding/review"),
+  supplier_suspend: plain("تم إيقاف متجرك", (p) => `تم إيقاف متجرك مؤقتاً ولن تظهر منتجاتك.${extra("السبب", p.note)}`, "/supplier"),
+  supplier_reinstate: plain("أُعيد تفعيل متجرك", () => "أُعيد تفعيل متجرك وعادت منتجاتك المنشورة للظهور.", "/supplier"),
+  product_approved: (p) => ({ title: "تم نشر منتجك", body: `اعتمد فريق Jolt المنتج${named(p)} وأصبح منشوراً.`, href: productHref(p) }),
+  product_rejected: (p) => ({ title: "منتجك يحتاج تعديلات", body: `لم يُعتمد المنتج${named(p)}.${extra("الملاحظة", p.note)}`, href: productHref(p) }),
+  product_suspended: (p) => ({ title: "تم إيقاف منتجك", body: `أوقف فريق Jolt المنتج${named(p)}.${extra("السبب", p.note)}`, href: productHref(p) }),
+  product_reinstated: (p) => ({ title: "أُعيد نشر منتجك", body: `أُعيد نشر المنتج${named(p)}.`, href: productHref(p) }),
+
   // Admin
+  supplier_submitted: plain("مورد بانتظار المراجعة", (p) => `أرسل المورد${named(p)} متجره للمراجعة.`, "/admin/suppliers"),
+  product_submitted: plain("منتج بانتظار المراجعة", (p) => `أرسل مورد المنتج${named(p)} للنشر.`, "/admin/suppliers/products"),
   provider_submitted: plain("مقدّم خدمة بانتظار المراجعة", () => "أرسل مقدّم خدمة طلب انضمامه للمراجعة.", "/admin/providers"),
 
   // Owner property

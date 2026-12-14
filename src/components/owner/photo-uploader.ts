@@ -3,7 +3,7 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 import { MAX_UPLOAD_BYTES, resizeToWebp } from "@/components/onboarding/image-resize";
 
 export type PhotoTarget = {
-  bucket: "property-images" | "service-images";
+  bucket: "property-images" | "service-images" | "supplier-media";
   folder: string;
   /** Records the uploaded path; a failure removes the object again. */
   register: (path: string) => Promise<{ ok: boolean; errors?: Record<string, string> }>;

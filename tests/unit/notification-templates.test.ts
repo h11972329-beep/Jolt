@@ -14,6 +14,8 @@ const dynamic = [
   "service_approved", "service_rejected", "bank_account_verified", "bank_account_rejected",
   "property_bookings_on", "property_bookings_off", "account_suspended", "account_reactivated",
   "subscription_ending", "subscription_expired", "subscription_confirmed", "subscription_rejected",
+  ...["approve", "return", "suspend", "reinstate"].map((d) => `supplier_${d}`),
+  "supplier_submitted", "product_submitted", "product_approved", "product_rejected", "product_suspended", "product_reinstated",
 ];
 const payload = { reference: "JLT-123", token: "tok", code: "482913", amount: 150, reason: "مبلغ ناقص", name: "شاليه الريم", note: "أكمل الصور", subject: "تأخير", resolution: "تم الحل", respond_by: "2026-12-11T10:00:00Z" };
 
@@ -23,6 +25,15 @@ describe("notification templates", () => {
     expect(t.title).not.toBe(GENERIC_TITLE);
     expect(t.title).toMatch(/[؀-ۿ]/);
     expect(t.body.length).toBeGreaterThan(5);
+  });
+
+  test("supplier notifications open the supplier and admin areas", () => {
+    expect(notificationText("supplier_return", payload).href).toBe("/supplier/onboarding/review");
+    expect(notificationText("supplier_approve", payload).href).toBe("/supplier");
+    expect(notificationText("product_rejected", { ...payload, product_id: "p1" }).href).toBe("/supplier/products/p1");
+    expect(notificationText("supplier_submitted", payload).href).toBe("/admin/suppliers");
+    expect(notificationText("product_submitted", payload).href).toBe("/admin/suppliers/products");
+    expect(notificationText("product_rejected", payload).body).toContain("أكمل الصور");
   });
 
   test("the migrations were actually scanned", () => {

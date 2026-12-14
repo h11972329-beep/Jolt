@@ -194,3 +194,42 @@ export async function expireSubscription(c: pg.Client, owner: string): Promise<v
   await activeTrial(c, owner);
   await c.query("update public.subscriptions set status = 'expired', current_period_end = now() - interval '1 minute' where user_id = $1", [owner]);
 }
+
+export const SUPPLIER_PROFILE = {
+  trade_name: "مصنع الراحة", legal_name: "شركة الراحة للأثاث", cr_number: "1010123456", vat_number: null,
+  contact_phone: "0555000111", email: "sales@raha.test", about: "مصنع أثاث خارجي وجلسات للشاليهات منذ 2010.",
+};
+export const SUPPLIER_TERMS = {
+  default_warranty: "سنتان على الهيكل", default_sale_terms: "يُسلَّم المنتج بعد تأكيد الطلب والتحويل.",
+  default_return_policy: "يُسترجع خلال 7 أيام إن لم يُستخدم.",
+};
+
+/** A supplier user with a saved profile (draft, no areas or terms yet). */
+export async function draftSupplier(c: pg.Client, cityName = "الرياض"): Promise<{ user: string; supplierId: string; cityId: number }> {
+  const { createUser } = await import("./helpers");
+  const user = await createUser(c, { role: "supplier" });
+  const cityId = (await c.query("select id from public.cities where name_ar = $1", [cityName])).rows[0].id as number;
+  const supplierId = await as(c, user, async () =>
+    (await c.query("select public.save_supplier_profile($1) id", [{ ...SUPPLIER_PROFILE, main_city_id: cityId }])).rows[0].id as string);
+  return { user, supplierId, cityId };
+}
+
+export const area = (cityId: number, extra: Record<string, unknown> = {}) => ({
+  city_id: cityId, delivery_available: true, delivery_fee: 15000, installation_available: true, installation_fee: 5000,
+  lead_days_min: 2, lead_days_max: 5, ...extra,
+});
+
+/** A supplier with areas and terms, submitted and approved by a fresh admin. */
+export async function approvedSupplier(c: pg.Client): Promise<{ user: string; supplierId: string; cityId: number; admin: string }> {
+  const { createUser, makeAdmin } = await import("./helpers");
+  const s = await draftSupplier(c);
+  await as(c, s.user, async () => {
+    await c.query("select public.set_supplier_areas($1)", [JSON.stringify([area(s.cityId)])]);
+    await c.query("select public.save_supplier_terms($1)", [SUPPLIER_TERMS]);
+    await c.query("select public.submit_supplier('v1')");
+  });
+  const admin = await createUser(c, { role: "owner" });
+  await makeAdmin(c, admin);
+  await as(c, admin, () => c.query("select public.admin_review_supplier($1, 'approve', null)", [s.supplierId]));
+  return { ...s, admin };
+}

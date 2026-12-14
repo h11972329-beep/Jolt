@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Package } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
-import { loadMySupplier, supplierCategories } from "@/lib/supplier/data.server";
+import { loadMySupplier, myProductViews, supplierCategories } from "@/lib/supplier/data.server";
 import { listMyProducts } from "@/lib/supplier/products.server";
 import { NotSupplier } from "@/components/supplier/not-supplier";
 import { ProductRow } from "@/components/supplier/product-row";
@@ -25,7 +25,7 @@ export default async function SupplierProductsPage({ searchParams }: { searchPar
   const q = (sp.q ?? "").trim().slice(0, 80);
   const status = sp.status && sp.status in PRODUCT_STATUS ? sp.status : "";
   const category = /^\d{1,6}$/.test(sp.category ?? "") ? Number(sp.category) : undefined;
-  const products = await listMyProducts(me.id, { q: q || undefined, status: status || undefined, category });
+  const [products, views] = await Promise.all([listMyProducts(me.id, { q: q || undefined, status: status || undefined, category }), myProductViews()]);
   const catName = new Map(categories.map((c) => [c.id, c.name]));
   const filtered = !!(q || status || category);
   return (
@@ -52,7 +52,7 @@ export default async function SupplierProductsPage({ searchParams }: { searchPar
           description={filtered ? "غيّر البحث أو الفلاتر." : "أضف أول منتج لمتجرك، ثم انشره ليراه المشتركون."}
           action={!filtered && <Link href="/supplier/products/new" className={buttonVariants()}>إضافة منتج</Link>} />
       ) : (
-        <ul className="space-y-2">{products.map((p) => <ProductRow key={p.id} p={p} category={p.categoryId ? catName.get(p.categoryId) ?? null : null} />)}</ul>
+        <ul className="space-y-2">{products.map((p) => <ProductRow key={p.id} p={p} category={p.categoryId ? catName.get(p.categoryId) ?? null : null} views={views.get(p.id) ?? 0} />)}</ul>
       )}
     </div>
   );

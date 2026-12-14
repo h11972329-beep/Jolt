@@ -27,3 +27,12 @@ test("the checklist leads through profile, cities, terms, first product and firs
 test("without a store every item is open", () => {
   expect(supplierChecklist({ hasStore: false, missing: ["profile", "areas", "terms"], products: 0, published: 0 }).every((i) => !i.done)).toBe(true);
 });
+
+test("the home shows views, open inquiries and the ones waiting for a reply", async () => {
+  const { EngagementStats } = await import("@/components/supplier/engagement-stats");
+  render(<EngagementStats views={42} open={5} waiting={2} />);
+  expect(screen.getByText("المشاهدات (30 يوماً)")).toBeInTheDocument();
+  expect(screen.getByText("42")).toBeInTheDocument();
+  expect(screen.getByText("استفسارات مفتوحة")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /بانتظار ردك/ })).toHaveAttribute("href", "/supplier/inbox?f=waiting");
+});

@@ -4,7 +4,7 @@ import { formatSAR } from "@/lib/money";
 import { ProductStatusBadge } from "@/components/supplier/product-status";
 import type { ProductRow as Row } from "@/lib/supplier/products.server";
 
-export function ProductRow({ p, category }: { p: Row; category: string | null }) {
+export function ProductRow({ p, category, views }: { p: Row; category: string | null; views?: number }) {
   const badge = p.benefit?.badge && !p.benefit.blocked && p.status === "published";
   return (
     <li>
@@ -15,7 +15,7 @@ export function ProductRow({ p, category }: { p: Row; category: string | null })
           : <span className="flex size-16 shrink-0 items-center justify-center rounded-control bg-ink/5 text-muted"><Package aria-hidden /></span>}
         <span className="min-w-0 flex-1 space-y-1">
           <span className="block truncate font-semibold text-ink">{p.name}</span>
-          <span className="block text-xs text-muted">{category ?? "بدون قسم"}</span>
+          <span className="block text-xs text-muted">{category ?? "بدون قسم"}{views !== undefined && ` · المشاهدات (30 يوماً): ${views}`}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm">
             {p.basePrice !== null && <span className={p.partnerPrice !== null ? "text-muted line-through" : "text-ink"}>{formatSAR(p.basePrice)}</span>}
             {p.partnerPrice !== null && <span className="font-semibold text-ink">{formatSAR(p.partnerPrice)}</span>}

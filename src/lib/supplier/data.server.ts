@@ -56,3 +56,21 @@ export async function supplierCategories(): Promise<SupplierCategory[]> {
   const { data } = await sb.from("supplier_categories").select("id, name").eq("active", true).order("sort_order");
   return (data ?? []).map((c) => ({ id: c.id, name: c.name }));
 }
+
+/** Views in the last 30 days and the inquiry counts for the supplier home. */
+export async function myEngagement(): Promise<{ views30: number; open: number; waiting: number }> {
+  const sb = await createServerSupabase();
+  const [views, counts] = await Promise.all([sb.rpc("supplier_view_counts", { p_days: 30 }), sb.rpc("supplier_inquiry_counts")]);
+  const c = (counts.data ?? {}) as { open?: number; waiting?: number };
+  return {
+    views30: ((views.data ?? []) as { views: number }[]).reduce((n, r) => n + Number(r.views), 0),
+    open: Number(c.open ?? 0), waiting: Number(c.waiting ?? 0),
+  };
+}
+
+/** Each product's views in the last 30 days. */
+export async function myProductViews(): Promise<Map<string, number>> {
+  const sb = await createServerSupabase();
+  const { data } = await sb.rpc("supplier_view_counts", { p_days: 30 });
+  return new Map(((data ?? []) as { product_id: string; views: number }[]).map((r) => [r.product_id, Number(r.views)]));
+}

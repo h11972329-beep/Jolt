@@ -378,3 +378,89 @@ Every one is in-app and email, using the existing outbox and templates:
 9. **VAT.**
    - A supplier with no VAT number is not VAT-registered. Its prices carry no VAT and the VAT switch is hidden.
    - With a VAT number, `prices_include_vat` decides whether 15% is inside or added (phase 3).
+
+---
+
+## Phase 2 — owner catalogue and inquiries
+
+Approved in conversation on 2026-12-14 («موافق ابدأ»). Builds on phase 1 and touches nothing in stays, bookings or the
+guest services marketplace.
+
+### Access
+
+- **Plan feature** `partner_pricing` in `plans.features`, set to `true` on both current plans by the migration.
+- **Who has access:** an owner with a subscription in `trialing` or `active` whose `current_period_end` is in the future,
+  on a plan whose `partner_pricing` is true. Admins always have access (for checking). One database function
+  `has_partner_pricing()` decides; every owner RPC of this phase calls it.
+- **Admin toggle (my call):** a new page `/admin/plans` («الباقات») lists the plans with one switch each for
+  «أسعار شركاء Jolt». It changes only `features.partner_pricing`, through `admin_set_plan_partner_pricing(plan_key,
+  enabled)`. No other plan field becomes editable.
+- **Without access:** the nav item «أسعار شركاء Jolt» still shows. Its page explains the section and links to
+  «اشتراكي». No product data is sent.
+
+### What owners see
+
+A product is **visible to owners** when it is `published`, its supplier is `approved`, and its category is active.
+
+- **Catalogue** `/owner/partners`:
+  - **City first (my call):** the default city is the city of the owner's current chalet; a select changes it. Only
+    products that serve the chosen city (delivery or installation available there) are listed.
+  - Category chips, a name/brand search, and a sort: newest (default) or lowest subscriber price.
+  - 24 per page with «عرض المزيد».
+  - **Card:** cover photo, name, supplier trade name, subscriber price (with «يبدأ من» or «قابل للتفاوض» as the price
+    type says), the base price struck through only when the documented saving is real, the badge «سعر شريك Jolt»
+    with the saving, the stock label, and the delivery fee for the chosen city («توصيل مجاني» when an offer makes it so).
+- **Product page** `/owner/partners/[id]?city=`:
+  - photos, name, brand, category, description, specs, video link;
+  - prices per variant, stock per variant, minimum order quantity;
+  - live offers in words (`offerText`) and the badge;
+  - for the chosen city: delivery fee and days, installation availability and fee;
+  - warranty, sale terms, return policy;
+  - a supplier card: trade name, logo, main city, about;
+  - the notice «السعر لا يشمل التوصيل والتركيب، والضريبة حسب حالة المورد» (exact wording left to the builder, but a
+    price is never presented as final);
+  - **only the «استفسر عن المنتج» action.** «اشترِ» and «تفاوض» arrive with phases 3 and 4.
+- **Product views:** one row per owner per product per Riyadh day in `product_views`; the first view of the day adds 1
+  to `supplier_products.view_count`. Admin and supplier views are not counted.
+
+### Inquiries («استفسر عن المنتج»)
+
+- **Tables:**
+  - `supplier_inquiries(id, product_id, supplier_id, owner_id, city_id, status 'open'|'closed', last_message_at,
+    last_sender 'owner'|'supplier', owner_read_at, supplier_read_at, created_at)`, unique `(product_id, owner_id)`:
+    **one conversation per owner per product.**
+  - `inquiry_messages(id, inquiry_id, sender_kind, sender_id, body, attachments text[], created_at)`.
+- **Messages:** body 1–2000 characters after trimming, or empty when at least one attachment is sent; up to 5
+  attachments per message.
+- **Attachments:** private bucket `inquiry-files`, images (jpeg, png, webp) and PDF, 10 MB each, path
+  `<inquiry id>/<uuid>.<ext>`. The server uploads with the service role only after the database confirms the caller
+  is a participant, and removes the files if the message is refused. They are read through 10-minute signed URLs,
+  issued only for messages the caller can read.
+- **Lifecycle:**
+  - The owner starts the conversation from the product page; asking again reopens and continues the same one.
+  - Either side can close it. A new message reopens it.
+  - **Locked (my call):** when the product is no longer visible to owners, or the supplier is suspended, the
+    conversation stays readable and sending is refused («لم يعد هذا المنتج متاحاً»).
+  - The owner needs access (`has_partner_pricing`) to start or send; reading stays possible after access ends.
+  - Rate limit: 30 messages per sender per hour.
+- **Privacy (my call):** the supplier sees the owner's full name and the chosen city only. No phone or email of
+  either side is exposed by these RPCs.
+- **Notifications** (in-app and email):
+  - `inquiry_new` to the supplier's members when an owner starts or reopens a conversation;
+  - `inquiry_message` to the other side for each later message.
+- **Owner pages:** «استفساراتي» `/owner/partners/inquiries` (list with unread marks) and the conversation page.
+- **Supplier «مركز العملاء والطلبات»** `/supplier/inbox`:
+  - phase 2 has only the «الاستفسارات» tab;
+  - filters: all, waiting for my reply, closed;
+  - the conversation page with reply and close.
+- **Supplier home** gains three counters: views in the last 30 days, open inquiries, and waiting for reply. The
+  products list shows each product's views.
+- **Admins** can read inquiries through RLS; their monitoring screen is phase 5.
+
+### Security rules (enforced in Postgres, tested)
+
+- Owners read published product data only through the catalogue RPCs, which return owner-safe columns. Table RLS
+  for products stays as in phase 1 (members and admins).
+- An owner reads only their own inquiries and messages; a supplier member only their supplier's; admins all.
+- Writes go only through RPCs. No direct table writes for anyone.
+- Anonymous users: nothing.

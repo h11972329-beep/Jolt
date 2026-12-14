@@ -11,7 +11,7 @@ export async function db(): Promise<pg.Client> {
 
 export async function createUser(
   c: pg.Client,
-  opts: { role: "owner" | "provider"; email?: string; meta?: Record<string, unknown> },
+  opts: { role: "owner" | "provider" | "supplier"; email?: string; meta?: Record<string, unknown> },
 ): Promise<string> {
   const id = randomUUID();
   const meta = { full_name: "مستخدم تجريبي", role: opts.role, ...opts.meta };

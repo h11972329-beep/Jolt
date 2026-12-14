@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy-session";
 
-const PROTECTED = ["/owner", "/provider", "/admin"];
+const PROTECTED = ["/owner", "/provider", "/supplier", "/admin"];
 
 /** Refreshes the session; signed-out visitors to a protected area go to /login. The real check is in each layout. */
 export async function proxy(request: NextRequest) {

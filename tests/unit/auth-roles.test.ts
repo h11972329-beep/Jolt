@@ -7,13 +7,16 @@ test.each([
   [["owner", "super_admin"], "/admin"],
   [["owner", "provider"], "/provider"],
   [[], "/owner"],
+  [["supplier"], "/supplier"],
+  [["owner", "supplier"], "/supplier"],
+  [["provider", "supplier"], "/provider"],
 ] as const)("homeForRoles(%j) → %s", (roles, home) => {
   expect(homeForRoles([...roles])).toBe(home);
 });
 
 import { decideAccess } from "@/lib/auth/roles";
 
-const u = (roles: ("owner" | "provider" | "super_admin")[], status = "active") => ({ roles, status });
+const u = (roles: ("owner" | "provider" | "supplier" | "super_admin")[], status = "active") => ({ roles, status });
 
 test("signed out → login with next", () => {
   expect(decideAccess(null, "owner")).toEqual({ redirect: "/login?next=%2Fowner" });
@@ -39,4 +42,12 @@ test("matching role → ok", () => {
 test("a user with no roles is signed out instead of looping", () => {
   expect(decideAccess(u([]), "owner")).toEqual({ signOut: true, redirect: "/login" });
   expect(decideAccess(u([]), "admin")).toEqual({ signOut: true, redirect: "/login" });
+});
+
+test("a supplier enters only the supplier area", () => {
+  expect(decideAccess(u(["supplier"]), "supplier")).toEqual({ ok: true });
+  expect(decideAccess(u(["supplier"]), "owner")).toEqual({ redirect: "/supplier" });
+  expect(decideAccess(u(["owner"]), "supplier")).toEqual({ redirect: "/owner" });
+  expect(decideAccess(u(["super_admin"]), "supplier")).toEqual({ ok: true });
+  expect(decideAccess(null, "supplier")).toEqual({ redirect: "/login?next=%2Fsupplier" });
 });

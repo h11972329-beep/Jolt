@@ -3,6 +3,7 @@ export const NAV_LINKS = [
   { href: "/#how", label: "طريقة العمل" },
   { href: "/pricing", label: "الأسعار" },
   { href: "/providers", label: "مقدمو الخدمات" },
+  { href: "/suppliers", label: "الموردون" },
   { href: "/contact", label: "تواصل معنا" },
 ] as const;
 

@@ -10,6 +10,8 @@ describe("flags", () => {
       online_payments: false,
       services_marketplace: false,
       provider_signup: true,
+      supplier_signup: true,
+      supplier_product_prereview: true,
     });
   });
 

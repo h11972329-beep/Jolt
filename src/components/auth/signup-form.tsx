@@ -7,8 +7,9 @@ import { FieldError, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/auth/password-input";
 import { signUp, type AuthState } from "@/app/(auth)/actions";
+import type { SignupRole } from "@/lib/auth/roles";
 
-export function SignupForm({ role }: { role: "owner" | "provider" }) {
+export function SignupForm({ role }: { role: SignupRole }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(signUp.bind(null, role), { ok: false });
   const e = state.errors ?? {};
   const v = state.values ?? {};

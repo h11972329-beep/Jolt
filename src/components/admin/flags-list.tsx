@@ -16,11 +16,13 @@ export const FLAG_COPY: Record<FlagKey, { title: string; effect: string }> = {
   stay_bookings: { title: "حجوزات الإقامة", effect: "استقبال حجوزات الإقامة من العامة (لكل شاليه مفتاحه أيضاً)." },
   online_payments: { title: "الدفع الإلكتروني", effect: "الدفع بالبطاقة عبر البوابة؛ عند الإغلاق يُستخدم التحويل البنكي." },
   services_marketplace: { title: "الخدمات الإضافية", effect: "عرض الخدمات الإضافية وطلبها من الضيوف." },
-  provider_signup: { title: "تسجيل الموردين", effect: "يسمح لمقدمي الخدمات بإنشاء حسابات جديدة." },
+  provider_signup: { title: "تسجيل مقدمي الخدمات", effect: "يسمح لمقدمي الخدمات الإضافية بإنشاء حسابات جديدة." },
+  supplier_signup: { title: "تسجيل الموردين (شركاء Jolt)", effect: "يسمح للمصانع والشركات بإنشاء متاجر في أسعار شركاء Jolt." },
+  supplier_product_prereview: { title: "مراجعة منتجات الموردين قبل النشر", effect: "عند التفعيل تنتظر منتجات الموردين اعتماد Jolt قبل ظهورها؛ عند الإغلاق تُنشر فوراً ويمكن إيقافها لاحقاً." },
 };
 const time = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" });
 
-/** The six launch switches; each change is confirmed first. */
+/** The launch switches; each change is confirmed first. */
 export function FlagsList({ rows, setFlag }: { rows: AdminFlagRow[]; setFlag: AdminAction }) {
   const [state, setState] = useState(() => Object.fromEntries(rows.map((r) => [r.key, r.enabled])) as Record<FlagKey, boolean>);
   const [asking, setAsking] = useState<{ key: FlagKey; next: boolean } | null>(null);

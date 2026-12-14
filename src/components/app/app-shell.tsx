@@ -11,6 +11,7 @@ import type { Area } from "@/lib/auth/roles";
 const AREA: Record<Area, { label: string; tone: BadgeTone }> = {
   owner: { label: "مالك", tone: "blue" },
   provider: { label: "مقدم خدمة", tone: "green" },
+  supplier: { label: "مورد", tone: "amber" },
   admin: { label: "إدارة Jolt", tone: "gold" },
 };
 

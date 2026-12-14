@@ -5,7 +5,7 @@ import { getFlags } from "@/lib/flags.server";
 import { parseEmailOnly, parseLogin, parseNewPassword, parseSignup } from "@/lib/auth/schemas";
 import { authErrorMessage, signupErrorMessage } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/redirect";
-import { homeForRoles } from "@/lib/auth/roles";
+import { homeForRoles, SIGNUP_FLAG, type SignupRole } from "@/lib/auth/roles";
 import { loadProfile } from "@/lib/auth/profile.server";
 import { siteUrl } from "@/lib/site-url";
 
@@ -24,12 +24,12 @@ const SUSPENDED = "تم إيقاف حسابك، تواصل مع Jolt";
 const CLOSED = "التسجيل مغلق حالياً";
 const text = (form: FormData, k: string) => String(form.get(k) ?? "");
 
-export async function signUp(role: "owner" | "provider", _prev: AuthState, form: FormData): Promise<AuthState> {
-  if (role !== "owner" && role !== "provider") return { ok: false, errors: { form: CLOSED } };
+export async function signUp(role: SignupRole, _prev: AuthState, form: FormData): Promise<AuthState> {
+  if (!Object.hasOwn(SIGNUP_FLAG, role)) return { ok: false, errors: { form: CLOSED } };
   const values = { fullName: text(form, "fullName"), phone: text(form, "phone"), email: text(form, "email") };
 
   const flags = await getFlags();
-  if (!(role === "owner" ? flags.owner_signup : flags.provider_signup)) return { ok: false, errors: { form: CLOSED }, values };
+  if (!flags[SIGNUP_FLAG[role]]) return { ok: false, errors: { form: CLOSED }, values };
 
   const parsed = parseSignup({ ...values, password: text(form, "password") });
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values };
@@ -46,7 +46,7 @@ export async function signUp(role: "owner" | "provider", _prev: AuthState, form:
   });
   if (error) {
     // The cached flags may be stale; ask the database directly before choosing the copy.
-    const { data: open } = await sb.rpc("flag", { k: role === "owner" ? "owner_signup" : "provider_signup" });
+    const { data: open } = await sb.rpc("flag", { k: SIGNUP_FLAG[role] });
     return { ok: false, errors: { form: signupErrorMessage(error, open !== false) }, values };
   }
   if (!data.session) return { ok: true, needsConfirmation: true, message: "أرسلنا رابط تأكيد إلى بريدك", values: { email } };

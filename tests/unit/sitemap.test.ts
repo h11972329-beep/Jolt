@@ -9,7 +9,7 @@ describe("SEO files", () => {
     vi.stubEnv("APP_URL", "https://jolt.sa");
     const urls = sitemap().map((e) => e.url);
     expect(urls.sort()).toEqual(
-      ["https://jolt.sa/", "https://jolt.sa/contact", "https://jolt.sa/pricing", "https://jolt.sa/privacy", "https://jolt.sa/providers", "https://jolt.sa/terms"].sort(),
+      ["https://jolt.sa/", "https://jolt.sa/contact", "https://jolt.sa/pricing", "https://jolt.sa/privacy", "https://jolt.sa/providers", "https://jolt.sa/suppliers", "https://jolt.sa/terms"].sort(),
     );
   });
 

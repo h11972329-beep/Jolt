@@ -22,6 +22,11 @@ async function started() {
 }
 const send = (user: string, id: string, body: string, files: string[] = []) =>
   q(user, "select public.send_inquiry_message($1, $2, $3) id", [id, body, files]);
+/** A file as the browser's signed upload leaves it in the bucket. */
+const stored = async (path: string) => {
+  await c.query("insert into storage.objects (bucket_id, name) values ('inquiry-files', $1)", [path]);
+  return path;
+};
 const notes = async (user: string, type: string) =>
   (await c.query("select channel from public.notifications where user_id = $1 and type = $2 order by channel", [user, type])).rows.map((r) => r.channel);
 
@@ -94,7 +99,8 @@ test("message rules: empty, too long, too many files, foreign or traversal paths
   await expectError(send(owner, id, "ملف", [`${randomUUID()}/${randomUUID()}.pdf`]), "FILE_INVALID");
   await expectError(send(owner, id, "ملف", [`${id}/../${randomUUID()}.pdf`]), "FILE_INVALID");
   await expectError(send(owner, id, "ملف", [file("exe")]), "FILE_INVALID");
-  await send(owner, id, "", [file("jpg"), file("png")]);
+  await expectError(send(owner, id, "ملف", [file()]), "FILE_MISSING");
+  await send(owner, id, "", [await stored(file("jpg")), await stored(file("png"))]);
   const rows = await q(owner, "select attachments from public.inquiry_messages where inquiry_id = $1 and body = ''", [id]);
   expect(rows[0].attachments).toHaveLength(2);
 });
@@ -161,4 +167,35 @@ test("a product with inquiries cannot be deleted, only hidden", async () => {
   const { s, product } = await started();
   await expectError(q(s.user, "select public.delete_product($1)", [product]), "HAS_INQUIRIES");
   await q(s.user, "select public.set_product_visibility($1, true)", [product]);
+});
+
+test("check_start_inquiry runs the start checks before any upload and gives the existing conversation", async () => {
+  const s = await approvedSupplier(c);
+  const product = await publishedProduct(c, s);
+  const owner = await trialOwner();
+  const check = (u: string, city: number) => q(u, "select public.check_start_inquiry($1, $2) id", [product, city]);
+  expect((await check(owner, s.cityId))[0].id).toBeNull();
+  const [{ id }] = await q(owner, "select public.start_inquiry($1, $2, 'مرحبا', '{}', $3) id", [product, s.cityId, randomUUID()]);
+  expect((await check(owner, s.cityId))[0].id).toBe(id);
+  const other = (await c.query("select id from public.cities where id <> $1 and active order by id limit 1", [s.cityId])).rows[0].id;
+  await expectError(check(owner, other), "CITY_NOT_SERVED");
+  await expectError(check(s.admin, s.cityId), "NO_ACCESS");
+  const lapsed = await trialOwner();
+  await expireSubscription(c, lapsed);
+  await expectError(check(lapsed, s.cityId), "NO_ACCESS");
+  await q(s.user, "select public.set_product_visibility($1, true)", [product]);
+  await expectError(check(owner, s.cityId), "NOT_FOUND");
+});
+
+test("check_send_inquiry runs the send checks before any upload", async () => {
+  const { s, product, owner, id } = await started();
+  const check = (u: string) => q(u, "select public.check_send_inquiry($1) r", [id]);
+  expect((await check(owner))[0].r).toBe("owner");
+  expect((await check(s.user))[0].r).toBe("supplier");
+  await expectError(check(s.admin), "NOT_FOUND");
+  await expectError(check(await trialOwner()), "NOT_FOUND");
+  await expireSubscription(c, owner);
+  await expectError(check(owner), "NO_ACCESS");
+  await q(s.user, "select public.set_product_visibility($1, true)", [product]);
+  await expectError(check(s.user), "INQUIRY_LOCKED");
 });

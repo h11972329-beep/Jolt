@@ -6,6 +6,8 @@ import { MessageForm } from "@/components/partners/message-form";
 import type { InquiryRow, InquiryThread } from "@/lib/partners/inquiries";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("@/lib/partners/actions", () => ({ prepareInquiryUploads: vi.fn() }));
+vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabase: vi.fn() }));
 
 const thread: InquiryThread = {
   id: "i1", role: "owner", status: "open", locked: false, productId: "p1", productName: "جلسة خارجية", coverUrl: null,

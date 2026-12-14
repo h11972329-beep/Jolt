@@ -1,29 +1,22 @@
 import "server-only";
 import { createAdminSupabase } from "@/lib/supabase/admin";
-import { inquiryPath } from "./inquiry-files";
+import { INQUIRY_BUCKET as BUCKET, inquiryPath } from "./inquiry-files";
 
-const BUCKET = "inquiry-files";
+export type SignedUpload = { path: string; token: string };
 
-/** Uploads with the service role, after the caller's participation was checked; on any failure removes what it stored. */
-export async function uploadInquiryFiles(inquiryId: string, files: File[]): Promise<string[]> {
+/**
+ * One-use upload links, issued only after the database checks passed for the caller; the browser sends
+ * each file straight to storage, so large files never pass through a server action.
+ */
+export async function signedInquiryUploads(inquiryId: string, types: string[]): Promise<SignedUpload[]> {
   const sb = createAdminSupabase();
-  const paths: string[] = [];
-  try {
-    for (const f of files) {
-      const path = inquiryPath(inquiryId, f.type);
-      const { error } = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type, upsert: false });
-      if (error) throw new Error(error.message);
-      paths.push(path);
-    }
-    return paths;
-  } catch (e) {
-    await removeInquiryFiles(paths);
-    throw e;
+  const out: SignedUpload[] = [];
+  for (const type of types) {
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUploadUrl(inquiryPath(inquiryId, type));
+    if (error || !data) throw new Error(error?.message ?? "UPLOAD_URL");
+    out.push({ path: data.path, token: data.token });
   }
-}
-
-export async function removeInquiryFiles(paths: string[]): Promise<void> {
-  if (paths.length) await createAdminSupabase().storage.from(BUCKET).remove(paths).catch(() => undefined);
+  return out;
 }
 
 /** Ten-minute links, issued only for messages the caller could already read. */

@@ -74,6 +74,10 @@ begin
     if f is null or f !~ ('^' || p_inquiry::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$') then
       raise exception 'FILE_INVALID' using errcode = '23514';
     end if;
+    -- The browser uploads through a signed link issued after the pre-checks; the file must be there.
+    if not exists (select 1 from storage.objects o where o.bucket_id = 'inquiry-files' and o.name = f) then
+      raise exception 'FILE_MISSING' using errcode = '23514';
+    end if;
   end loop;
   if (select count(*) from public.inquiry_messages where sender_id = auth.uid() and created_at > now() - interval '1 hour') >= 30 then
     raise exception 'RATE_LIMITED' using errcode = '23514';
@@ -87,13 +91,9 @@ language sql stable security definer set search_path = public as $$
   select id from public.supplier_inquiries where product_id = p_product and owner_id = auth.uid()
 $$;
 
-create or replace function public.start_inquiry(p_product uuid, p_city int, p_body text, p_files text[], p_id uuid) returns uuid
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  p public.supplier_products;
-  iid uuid;
-  body text;
-  who text;
+-- The checks for starting a conversation, run before any attachment upload; gives the existing conversation or null.
+create or replace function public.check_start_inquiry(p_product uuid, p_city int) returns uuid
+language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.require_partner_pricing();
   if public.is_admin() then
@@ -106,6 +106,36 @@ begin
                  where c.city_id = p_city and (c.delivery_available or c.installation_available)) then
     raise exception 'CITY_NOT_SERVED' using errcode = '23514';
   end if;
+  return (select id from public.supplier_inquiries where product_id = p_product and owner_id = auth.uid());
+end $$;
+
+-- The checks for a new message, run before any attachment upload; gives the caller's side.
+create or replace function public.check_send_inquiry(p_inquiry uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare
+  role text := public.inquiry_participant(p_inquiry);
+begin
+  if role is null or role = 'admin' then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+  if role = 'owner' then
+    perform public.require_partner_pricing();
+  end if;
+  if not public.product_visible((select product_id from public.supplier_inquiries where id = p_inquiry)) then
+    raise exception 'INQUIRY_LOCKED' using errcode = '23514';
+  end if;
+  return role;
+end $$;
+
+create or replace function public.start_inquiry(p_product uuid, p_city int, p_body text, p_files text[], p_id uuid) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  p public.supplier_products;
+  iid uuid;
+  body text;
+  who text;
+begin
+  perform public.check_start_inquiry(p_product, p_city);
   select * into p from public.supplier_products where id = p_product;
   select id into iid from public.supplier_inquiries where product_id = p_product and owner_id = auth.uid() for update;
   if iid is null then
@@ -135,16 +165,8 @@ declare
   mid uuid;
   pname text;
 begin
-  if role is null or role = 'admin' then
-    raise exception 'NOT_FOUND' using errcode = 'P0002';
-  end if;
-  if role = 'owner' then
-    perform public.require_partner_pricing();
-  end if;
+  perform public.check_send_inquiry(p_inquiry);
   select * into i from public.supplier_inquiries where id = p_inquiry for update;
-  if not public.product_visible(i.product_id) then
-    raise exception 'INQUIRY_LOCKED' using errcode = '23514';
-  end if;
   body := public.check_inquiry_message(i.id, p_body, p_files);
   insert into public.inquiry_messages (inquiry_id, sender_kind, sender_id, body, attachments)
   values (i.id, role, auth.uid(), body, coalesce(p_files, '{}')) returning id into mid;
@@ -299,7 +321,7 @@ begin
   foreach f in array array['public.inquiry_participant(uuid)', 'public.inquiry_for_product(uuid)',
     'public.start_inquiry(uuid, int, text, text[], uuid)', 'public.send_inquiry_message(uuid, text, text[])',
     'public.close_inquiry(uuid)', 'public.mark_inquiry_read(uuid)', 'public.inquiry_state(uuid)', 'public.inquiry_view(uuid)',
-    'public.my_inquiries(text)', 'public.supplier_inquiry_counts()', 'public.can_read_inquiry_object(text)'] loop
+    'public.my_inquiries(text)', 'public.check_start_inquiry(uuid, int)', 'public.check_send_inquiry(uuid)', 'public.supplier_inquiry_counts()', 'public.can_read_inquiry_object(text)'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;

@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   MESSAGE_TOO_LONG: "الرسالة أطول من 2000 حرف",
   TOO_MANY_FILES: "يمكن إرفاق 5 ملفات كحد أقصى",
   FILE_INVALID: "الملف يجب أن يكون صورة أو PDF حتى 10 ميجابايت",
+  FILE_MISSING: "تعذّر رفع المرفقات، حاول مرة أخرى.",
   RATE_LIMITED: "أرسلت رسائل كثيرة، حاول بعد قليل",
 };
 export const PARTNER_FALLBACK = "تعذّر تنفيذ الطلب، حاول مرة أخرى";

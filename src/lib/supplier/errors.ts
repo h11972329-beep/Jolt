@@ -24,6 +24,9 @@ const MESSAGES: Record<string, string> = {
   BAD_OFFER: "قيمة العرض غير صحيحة لهذا السعر",
   NO_INSTALLATION: "فعّل التركيب للمنتج أولاً",
   OFFER_OVERLAP: "يوجد عرض آخر من النوع نفسه في الفترة نفسها",
+  OFFER_EXCEEDS_PRICE: "يوجد عرض خصم أكبر من السعر الجديد، عدّل العرض أو احذفه أولاً",
+  OFFER_FLAGGED: "أوقف فريق Jolt هذا العرض، تواصل مع الدعم لمراجعته",
+  STORE_IN_REVIEW: "متجرك قيد المراجعة، يمكنك التعديل بعد قرار فريق Jolt",
   NOT_FOUND: "لم نجد المطلوب",
 };
 

@@ -52,7 +52,7 @@ export async function addProductPhoto(id: string, path: string): Promise<Result>
   if (p.images.length >= 10) return { ok: false, errors: { form: "الحد الأقصى 10 صور" } };
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_product_images", { p_product: id, p_paths: [...p.images.map((i) => i.path), path] });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   refresh(id);
   return { ok: true };
 }
@@ -63,7 +63,7 @@ export async function removeProductPhoto(id: string, path: string): Promise<Resu
   if (!p || !p.images.some((i) => i.path === path)) return NOT_FOUND;
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_product_images", { p_product: id, p_paths: p.images.map((i) => i.path).filter((x) => x !== path) });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   await sb.storage.from("supplier-media").remove([path]);
   refresh(id);
   return { ok: true };
@@ -76,7 +76,7 @@ export async function makeCoverPhoto(id: string, path: string): Promise<Result> 
   if (!p || !p.images.some((i) => i.path === path)) return NOT_FOUND;
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_product_images", { p_product: id, p_paths: [path, ...p.images.map((i) => i.path).filter((x) => x !== path)] });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   refresh(id);
   return { ok: true };
 }
@@ -92,7 +92,7 @@ export async function saveVariants(id: string, _prev: StepState, form: FormData)
   const { error } = await sb.rpc("save_product_variants", { p_product: id, p_rows: v.data.map((r) => ({
     id: r.id, name: r.name, sku: r.sku, base_price: r.basePrice, partner_price: r.partnerPrice, quantity: r.quantity, stock_status: r.stockStatus,
   })) });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) }, values };
+  if (error) return { ok: false, errors: { form: dbFail(error) }, values };
   refresh(id);
   return { ok: true, message: "تم حفظ الخيارات" };
 }
@@ -128,7 +128,7 @@ export async function saveRates(id: string, _prev: StepState, form: FormData): P
   }
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_product_rates", { p_product: id, p_shipping: shipping, p_installation: installation });
-  if (error) return fail(supplierErrorMessage(error));
+  if (error) return fail(dbFail(error));
   refresh(id);
   return { ok: true, message: "تم حفظ رسوم المدن" };
 }
@@ -143,7 +143,7 @@ export async function saveOffer(id: string, _prev: StepState, form: FormData): P
   const { error } = await sb.rpc("save_offer", { p_id: null, p_product: id, p: {
     kind: o.data.kind, value: o.data.value, value_kind: o.data.valueKind, min_qty: o.data.minQty, starts_at: o.data.startsAt, ends_at: o.data.endsAt,
   } });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) }, values };
+  if (error) return { ok: false, errors: { form: dbFail(error) }, values };
   refresh(id);
   return { ok: true, message: "تمت إضافة العرض" };
 }
@@ -154,7 +154,7 @@ export async function toggleOffer(id: string, offerId: string, active: boolean):
   if (!p || !p.offers.some((o) => o.id === offerId)) return NOT_FOUND;
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_offer_active", { p_offer: offerId, p_active: active });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   refresh(id);
   return { ok: true, message: active ? "تم تفعيل العرض" : "تم إيقاف العرض" };
 }
@@ -165,7 +165,7 @@ export async function deleteOffer(id: string, offerId: string): Promise<Result> 
   if (!p || !p.offers.some((o) => o.id === offerId)) return NOT_FOUND;
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("delete_offer", { p_offer: offerId });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   refresh(id);
   return { ok: true, message: "تم حذف العرض" };
 }
@@ -183,7 +183,7 @@ export async function setProductHidden(id: string, hidden: boolean): Promise<Res
   await requireRole("supplier");
   const sb = await createServerSupabase();
   const { error } = await sb.rpc("set_product_visibility", { p_product: id, p_hidden: hidden });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   refresh(id);
   return { ok: true, message: hidden ? "تم إخفاء المنتج" : "عاد المنتج للظهور" };
 }
@@ -192,7 +192,7 @@ export async function deleteProduct(id: string): Promise<Result> {
   await requireRole("supplier");
   const sb = await createServerSupabase();
   const { data, error } = await sb.rpc("delete_product", { p_product: id });
-  if (error) return { ok: false, errors: { form: supplierErrorMessage(error) } };
+  if (error) return { ok: false, errors: { form: dbFail(error) } };
   const paths = (data as string[] | null) ?? [];
   if (paths.length) await sb.storage.from("supplier-media").remove(paths);
   refresh();

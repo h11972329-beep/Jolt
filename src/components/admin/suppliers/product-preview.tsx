@@ -41,6 +41,22 @@ export function ProductPreview({ product: p, actions }: { product: AdminProduct;
         {p.basePrice !== null && <span><span className="text-xs text-muted">السعر الأساسي </span><span className={p.partnerPrice !== null ? "text-muted line-through" : "font-semibold"}>{formatSAR(p.basePrice)}</span></span>}
         {p.partnerPrice !== null && <span><span className="text-xs text-muted">سعر المشترك </span><span className="font-bold text-ink">{formatSAR(p.partnerPrice)}</span></span>}
       </div>
+      {p.variants.length > 0 && (
+        <section aria-label="الخيارات" className="space-y-2">
+          <h4 className="text-sm font-semibold text-ink">الخيارات</h4>
+          <ul className="divide-y divide-line/70 rounded-control border border-line text-sm">
+            {p.variants.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2.5">
+                <span className="font-semibold text-ink">{v.name}</span>
+                {v.basePrice !== null && <span className="text-muted line-through">{formatSAR(v.basePrice)}</span>}
+                {v.partnerPrice !== null && <span className="font-semibold text-ink">{formatSAR(v.partnerPrice)}</span>}
+                {(v.basePrice === null && v.partnerPrice === null) && <span className="text-muted">بسعر المنتج</span>}
+                <span className="text-xs text-muted">{[v.stockStatus && STOCK_LABEL[v.stockStatus], v.quantity !== null && `${v.quantity} قطعة`].filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <BadgeState benefit={p.benefit} status={p.status} note={p.badgeNote} />
       {p.description && <p className="whitespace-pre-line text-sm text-ink">{p.description}</p>}
       {p.specs.length > 0 && (

@@ -442,6 +442,12 @@ begin
   if oid is not null and not exists (select 1 from public.partner_offers where id = oid and product_id = r.id) then
     raise exception 'NOT_YOUR_PRODUCT' using errcode = '42501';
   end if;
+  -- A flag is the admin's call: the supplier cannot edit the offer, or replace it with another of the same kind.
+  if exists (select 1 from public.partner_offers o where o.product_id = r.id and o.admin_flag and (o.ends_at is null or o.ends_at > now())
+               and (o.id = oid or (oid is null and o.offer_group = case k when 'free_delivery' then 'free_delivery'
+                                                     when 'free_installation' then 'free_installation' else 'price' end))) then
+    raise exception 'OFFER_FLAGGED' using errcode = '23514';
+  end if;
   select min(coalesce(vr.partner_price, r.partner_price, vr.base_price, r.base_price)) into sub_min
   from (select null::bigint partner_price, null::bigint base_price
         where not exists (select 1 from public.product_variants where product_id = r.id)
@@ -497,6 +503,9 @@ create or replace function public.delete_offer(p_offer uuid) returns void
 language plpgsql volatile security definer set search_path = public as $$
 begin
   perform public.my_product((select product_id from public.partner_offers where id = p_offer));
+  if (select admin_flag from public.partner_offers where id = p_offer) then
+    raise exception 'OFFER_FLAGGED' using errcode = '23514';
+  end if;
   delete from public.partner_offers where id = p_offer;
 end $$;
 
@@ -599,7 +608,7 @@ begin
   ), b as (
     select base, sub, least(sub, case o.kind
         when 'percent' then round(sub * (100 - o.value) / 100.0)::bigint
-        when 'amount' then sub - o.value
+        when 'amount' then greatest(sub - o.value, 0)
         when 'special_price' then o.value
         else sub end) best
     from u
@@ -615,7 +624,7 @@ begin
     select coalesce(v.base_price, p.base_price) base,
            coalesce(v.base_price, p.base_price) - least(coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price), case o.kind
              when 'percent' then round(coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price) * (100 - o.value) / 100.0)::bigint
-             when 'amount' then coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price) - o.value
+             when 'amount' then greatest(coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price) - o.value, 0)
              when 'special_price' then o.value
              else coalesce(v.partner_price, p.partner_price, v.base_price, p.base_price) end) saving
     from (select null::bigint base_price, null::bigint partner_price
@@ -719,6 +728,61 @@ exception when exclusion_violation then
   raise exception 'OFFER_OVERLAP' using errcode = '23514';
 end $$;
 
+-- A member may remove any object under their store's folder, also after its product row is gone (delete_product).
+create or replace function public.can_delete_supplier_object(name text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+  sup text := split_part(name, '/', 1);
+begin
+  if sup !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  return public.is_admin() or public.is_supplier_member(sup::uuid);
+end $$;
+
+-- 7b. Guards checked when the transaction ends, whichever RPC made the change:
+--  * a live amount offer stays below the lowest subscriber price (no saving larger than the price);
+--  * a published, hidden or pending product keeps everything publishing requires.
+create or replace function public.check_live_product() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  rec jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  pid uuid := case when tg_table_name = 'supplier_products' then (rec ->> 'id')::uuid else (rec ->> 'product_id')::uuid end;
+  r public.supplier_products;
+  sub_min bigint;
+  missing text[];
+begin
+  select * into r from public.supplier_products where id = pid;
+  if not found then
+    return null;
+  end if;
+  select min(coalesce(vr.partner_price, r.partner_price, vr.base_price, r.base_price)) into sub_min
+  from (select null::bigint partner_price, null::bigint base_price
+        where not exists (select 1 from public.product_variants where product_id = r.id)
+        union all select partner_price, base_price from public.product_variants where product_id = r.id) vr;
+  if exists (select 1 from public.partner_offers o where o.product_id = r.id and not o.admin_flag and (o.ends_at is null or o.ends_at > now())
+               and ((o.kind = 'amount' or (o.kind = 'quantity' and o.value_kind = 'amount')) and (sub_min is null or o.value >= sub_min)
+                    or (o.kind = 'special_price' and (r.base_price is null or o.value >= r.base_price)))) then
+    raise exception 'OFFER_EXCEEDS_PRICE' using errcode = '23514';
+  end if;
+  if r.status in ('published', 'hidden', 'pending_review') then
+    missing := array_remove(public.product_missing(r.id), 'supplier_not_approved');
+    if cardinality(missing) > 0 then
+      raise exception 'INCOMPLETE' using errcode = '23514', detail = array_to_string(missing, ',');
+    end if;
+  end if;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['supplier_products', 'product_images', 'product_variants', 'product_inventory', 'partner_offers'] loop
+    execute format('create constraint trigger %I after insert or update or delete on public.%I deferrable initially deferred
+                    for each row execute function public.check_live_product()', t || '_live_check', t);
+  end loop;
+end $$;
+
 -- 8. Storage: supplier-media/<supplier>/<product>/<file> and supplier-media/<supplier>/logo/<file>; members or admins write.
 create or replace function public.can_write_supplier_object(name text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
@@ -753,7 +817,7 @@ begin
     using (bucket_id = 'supplier-media' and public.can_write_supplier_object(name))
     with check (bucket_id = 'supplier-media' and public.can_write_supplier_object(name));
   create policy jolt_supplier_media_delete on storage.objects for delete to authenticated
-    using (bucket_id = 'supplier-media' and public.can_write_supplier_object(name));
+    using (bucket_id = 'supplier-media' and public.can_delete_supplier_object(name));
 end $$;
 
 -- 9. Grants.
@@ -766,13 +830,13 @@ begin
     'public.set_offer_active(uuid, boolean)', 'public.delete_offer(uuid)', 'public.publish_product(uuid)',
     'public.set_product_visibility(uuid, boolean)', 'public.delete_product(uuid)', 'public.product_partner_benefit(uuid)',
     'public.admin_review_product(uuid, text, text)', 'public.admin_set_badge_block(uuid, boolean, text)',
-    'public.admin_flag_offer(uuid, boolean, text)', 'public.can_write_supplier_object(text)'] loop
+    'public.admin_flag_offer(uuid, boolean, text)', 'public.can_write_supplier_object(text)', 'public.can_delete_supplier_object(text)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to authenticated, service_role', f);
   end loop;
   foreach f in array array['public.my_product(uuid)', 'public.check_product_prices(uuid)', 'public.product_supplier(uuid)',
                            'public.can_read_product(uuid)', 'public.log_product_prices()', 'public.log_offer_change()',
-                           'public.product_inventory_zero_is_out()', 'public.product_cities(uuid)'] loop
+                           'public.product_inventory_zero_is_out()', 'public.product_cities(uuid)', 'public.check_live_product()'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
   -- Policies call these as the reader.

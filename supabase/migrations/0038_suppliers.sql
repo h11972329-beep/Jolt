@@ -153,6 +153,9 @@ declare
   locked boolean;
   vat text := nullif(btrim(coalesce(p ->> 'vat_number', '')), '');
 begin
+  if (select status from public.suppliers where id = sid) = 'pending_review' then
+    raise exception 'STORE_IN_REVIEW' using errcode = '23514';
+  end if;
   if not public.has_role('supplier') then
     raise exception 'NOT_SUPPLIER' using errcode = '42501';
   end if;
@@ -187,6 +190,9 @@ language plpgsql volatile security definer set search_path = public as $$
 declare
   sid uuid := public.require_supplier();
 begin
+  if (select status from public.suppliers where id = sid) = 'pending_review' then
+    raise exception 'STORE_IN_REVIEW' using errcode = '23514';
+  end if;
   if nullif(btrim(coalesce(p ->> 'default_warranty', '')), '') is null
      or nullif(btrim(coalesce(p ->> 'default_sale_terms', '')), '') is null
      or nullif(btrim(coalesce(p ->> 'default_return_policy', '')), '') is null then
@@ -214,6 +220,9 @@ language plpgsql volatile security definer set search_path = public as $$
 declare
   sid uuid := public.require_supplier();
 begin
+  if (select status from public.suppliers where id = sid) = 'pending_review' then
+    raise exception 'STORE_IN_REVIEW' using errcode = '23514';
+  end if;
   if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
     raise exception 'AREAS_REQUIRED' using errcode = '23514';
   end if;

@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { supplierMediaUrl } from "@/lib/supplier/data.server";
-import type { Benefit, Offer, ProductStatus } from "@/lib/supplier/products.server";
+import type { Benefit, Offer, ProductStatus, Variant } from "@/lib/supplier/products.server";
 import type { PriceType, Spec, StockStatus } from "@/lib/supplier/product-schemas";
 import type { SupplierStatus } from "@/lib/supplier/steps";
 
@@ -25,7 +25,7 @@ export type AdminProduct = {
   images: string[]; warranty: string | null; saleTerms: string | null; returnPolicy: string | null;
   stockStatus: StockStatus | null; quantity: number | null; cities: string[];
   badgeBlocked: boolean; badgeNote: string | null; reviewNote: string | null; submittedAt: string | null;
-  benefit: Benefit | null; offers: Offer[];
+  benefit: Benefit | null; offers: Offer[]; variants: Variant[];
 };
 
 const one = <T,>(v: unknown): T | null => (Array.isArray(v) ? (v[0] as T) ?? null : (v as T) ?? null);
@@ -78,7 +78,7 @@ export async function listAdminProducts(tab: ProductTab, supplier?: string): Pro
   let q = sb.from("supplier_products").select(`id, name, supplier_id, status, base_price, partner_price, price_type, description, specs, warranty,
       sale_terms, return_policy, badge_blocked, badge_note, review_note, updated_at, excluded_city_ids,
       suppliers(trade_name, supplier_service_areas(city_id, cities(name_ar))), supplier_categories(name), product_images(path, sort_order),
-      product_inventory(variant_id, quantity, stock_status),
+      product_inventory(variant_id, quantity, stock_status), product_variants(id, name, sku, base_price, partner_price, sort_order),
       partner_offers(id, kind, value, value_kind, min_qty, starts_at, ends_at, active, admin_flag, admin_note, created_at)`)
     .eq("status", tab).limit(100);
   q = tab === "pending_review" ? q.order("updated_at", { ascending: true }) : q.order("updated_at", { ascending: false });
@@ -91,8 +91,9 @@ export async function listAdminProducts(tab: ProductTab, supplier?: string): Pro
   return rows.map((p, i) => {
     const sup = one<{ trade_name: string; supplier_service_areas: { city_id: number; cities: { name_ar: string } | null }[] }>(p.suppliers);
     const excluded = new Set<number>(p.excluded_city_ids ?? []);
-    const inv = ((p.product_inventory ?? []) as { variant_id: string | null; quantity: number | null; stock_status: StockStatus | null }[])
-      .find((x) => x.variant_id === null);
+    const stock = (p.product_inventory ?? []) as { variant_id: string | null; quantity: number | null; stock_status: StockStatus | null }[];
+    const inv = stock.find((x) => x.variant_id === null);
+    type RawVariant = { id: string; name: string; sku: string | null; base_price: number | null; partner_price: number | null; sort_order: number };
     return {
       id: p.id, name: p.name, supplierId: p.supplier_id, supplierName: sup?.trade_name ?? "", category: one<{ name: string }>(p.supplier_categories)?.name ?? null,
       status: p.status, basePrice: num(p.base_price), partnerPrice: num(p.partner_price), priceType: p.price_type, description: p.description,
@@ -102,6 +103,11 @@ export async function listAdminProducts(tab: ProductTab, supplier?: string): Pro
       cities: (sup?.supplier_service_areas ?? []).filter((a) => !excluded.has(a.city_id)).map((a) => one<{ name_ar: string }>(a.cities)?.name_ar ?? String(a.city_id)),
       badgeBlocked: p.badge_blocked, badgeNote: p.badge_note, reviewNote: p.review_note, submittedAt: p.updated_at,
       benefit: (benefits[i].data as Benefit | null) ?? null,
+      variants: ((p.product_variants ?? []) as RawVariant[]).sort((a, b) => a.sort_order - b.sort_order).map((v) => {
+        const st = stock.find((x) => x.variant_id === v.id);
+        return { id: v.id, name: v.name, sku: v.sku, basePrice: num(v.base_price), partnerPrice: num(v.partner_price),
+          quantity: st?.quantity ?? null, stockStatus: st?.stock_status ?? null };
+      }),
       offers: ((p.partner_offers ?? []) as RawOffer[]).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => ({
         id: o.id, kind: o.kind, value: num(o.value), valueKind: o.value_kind, minQty: o.min_qty, startsAt: o.starts_at, endsAt: o.ends_at,
         active: o.active, adminFlag: o.admin_flag, adminNote: o.admin_note,

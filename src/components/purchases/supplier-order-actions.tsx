@@ -17,6 +17,7 @@ function ChangeForm({ view: v, action, onClose }: { view: OrderView; action: Ord
   return (
     <form action={run} className="space-y-3 rounded-control border border-line p-3">
       <input type="hidden" name="order" value={v.id} />
+      {v.quoteId ? <p className="text-xs text-muted">السعر ثابت بعرض السعر الملزم؛ يمكنك تعديل موعد التسليم فقط.</p> : (
       <div className="grid gap-3 sm:grid-cols-3">
         <div><Label htmlFor="ch-unit">سعر القطعة (ر.س)</Label>
           <Input id="ch-unit" name="unit_price" inputMode="decimal" dir="ltr" className="text-end" defaultValue={riyals(v.unitPrice)} /></div>
@@ -24,7 +25,7 @@ function ChangeForm({ view: v, action, onClose }: { view: OrderView; action: Ord
           <Input id="ch-dfee" name="delivery_fee" inputMode="decimal" dir="ltr" className="text-end" defaultValue={riyals(v.deliveryFee)} /></div>}
         {v.withInstallation && <div><Label htmlFor="ch-ifee">رسوم التركيب (ر.س)</Label>
           <Input id="ch-ifee" name="installation_fee" inputMode="decimal" dir="ltr" className="text-end" defaultValue={riyals(v.installationFee)} /></div>}
-      </div>
+      </div>)}
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="ch-from">التسليم من</Label><Input id="ch-from" name="eta_from" type="date" defaultValue={v.etaFrom ?? ""} /></div>
         <div><Label htmlFor="ch-to">إلى</Label><Input id="ch-to" name="eta_to" type="date" defaultValue={v.etaTo ?? ""} /></div>
@@ -55,7 +56,7 @@ export function SupplierOrderActions({ view: v, actions }: { view: OrderView; ac
           <p className="text-sm">راجع التوفر والسعر، ثم أكّد الطلب كما هو أو عدّله.</p>
           <div className="flex flex-wrap gap-2">
             <OrderButton action={actions.confirm} order={v.id} label="تأكيد الطلب" />
-            {!changing && <Button type="button" variant="outline" onClick={() => setChanging(true)}>تعديل السعر أو الرسوم</Button>}
+            {!changing && <Button type="button" variant="outline" onClick={() => setChanging(true)}>{v.quoteId ? "تعديل موعد التسليم" : "تعديل السعر أو الرسوم"}</Button>}
           </div>
           {changing && <ChangeForm view={v} action={actions.confirm} onClose={() => setChanging(false)} />}
         </div>

@@ -90,7 +90,7 @@ const TEMPLATES: Record<string, Template> = {
       href: str(p.order_id) ? `${base}/${encodeURIComponent(str(p.order_id))}` : base };
   },
   negotiation_new: (p) => ({ title: `تفاوض جديد على${str(p.name) ? ` ${str(p.name)}` : " منتجك"}`,
-    body: `${str(p.owner_name) || "مالك شاليه"} أرسل عرض سعر${ref(p)}. ردّ عليه خلال 48 ساعة.`,
+    body: `${str(p.owner_name) || "مالك شاليه"} أرسل عرض سعر${ref(p)}. ردّ عليه خلال 72 ساعة.`,
     href: str(p.negotiation_id) ? `/supplier/negotiations/${encodeURIComponent(str(p.negotiation_id))}` : "/supplier/negotiations" }),
   negotiation_update: (p) => {
     const base = str(p.to) === "supplier" ? "/supplier/negotiations" : "/owner/partners/negotiations";

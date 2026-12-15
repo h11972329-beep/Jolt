@@ -71,6 +71,7 @@ test("negotiation notifications link to the right side", () => {
   const n = notificationText("negotiation_new", { negotiation_id: "n1", reference: "JN1000001", name: "جلسة خارجية", owner_name: "علي" });
   expect(n.title).toBe("تفاوض جديد على جلسة خارجية");
   expect(n.href).toBe("/supplier/negotiations/n1");
+  expect(n.body).toMatch(/72 ساعة/);
   const u = notificationText("negotiation_update", { negotiation_id: "n1", reference: "JN1000001", status: "agreed", to: "owner" });
   expect(u.title).toBe("تحديث على التفاوض JN1000001");
   expect(u.body).toMatch(/تم الاتفاق/);

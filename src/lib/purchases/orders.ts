@@ -30,7 +30,7 @@ export type OrderView = OrderRow & {
   unitPrice: number; itemsTotal: number; discountTotal: number; deliveryFee: number; installationFee: number; vatRate: number; vatAmount: number;
   depositPct: number | null; depositAmount: number | null; dueOnDelivery: number; etaFrom: string | null; etaTo: string | null;
   warranty: string | null; saleTerms: string | null; returnPolicy: string | null; cancelReason: string | null; supplierPhone: string | null;
-  inquiryId: string | null; payout: { iban: string | null; beneficiary: string | null; bankName: string | null; paymentLink: string | null };
+  inquiryId: string | null; quoteId: string | null; payout: { iban: string | null; beneficiary: string | null; bankName: string | null; paymentLink: string | null };
   receipts: { path: string; url: string | null }[]; events: OrderEvent[];
 };
 
@@ -60,7 +60,7 @@ export function toOrderView(raw: unknown, url: (p: string) => string, signed: Re
     deliveryFee: n(r.delivery_fee), installationFee: n(r.installation_fee), vatRate: n(r.vat_rate), vatAmount: n(r.vat_amount),
     depositPct: opt(r.deposit_pct), depositAmount: opt(r.deposit_amount), dueOnDelivery: n(r.due_on_delivery),
     etaFrom: s(r.eta_from), etaTo: s(r.eta_to), warranty: s(r.warranty), saleTerms: s(r.sale_terms), returnPolicy: s(r.return_policy),
-    cancelReason: s(r.cancel_reason), supplierPhone: s(r.supplier_phone), inquiryId: s(r.inquiry_id),
+    cancelReason: s(r.cancel_reason), supplierPhone: s(r.supplier_phone), inquiryId: s(r.inquiry_id), quoteId: s(r.quote_id),
     payout: { iban: s(p.iban), beneficiary: s(p.beneficiary), bankName: s(p.bank_name), paymentLink: s(p.payment_link) },
     receipts: ((r.receipts ?? []) as string[]).map((path) => ({ path, url: signed[path] ?? null })),
     events: ((r.events ?? []) as Raw[]).map((e) => ({ at: String(e.at), actor: e.actor as OrderEvent["actor"], status: e.status as OrderStatus,

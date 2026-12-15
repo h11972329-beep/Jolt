@@ -28,6 +28,16 @@ test("a new order is confirmed as is, or changed first", () => {
   expect(screen.getByRole("button", { name: "إرسال التعديل للمالك" })).toBeInTheDocument();
 });
 
+test("an order from a binding quote can only change its delivery dates", () => {
+  render(<SupplierOrderActions view={v({ quote_id: "33333333-3333-3333-3333-333333333333" })} actions={actions} />);
+  expect(screen.queryByRole("button", { name: "تعديل السعر أو الرسوم" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "تعديل موعد التسليم" }));
+  expect(screen.queryByLabelText(/سعر القطعة/)).toBeNull();
+  expect(screen.queryByLabelText(/رسوم التوصيل/)).toBeNull();
+  expect(screen.getByLabelText("التسليم من")).toBeInTheDocument();
+  expect(screen.getByText(/السعر ثابت بعرض السعر/)).toBeInTheDocument();
+});
+
 test("a change waiting for the owner shows no confirm button", () => {
   render(<SupplierOrderActions view={v({ needs_owner_approval: true })} actions={actions} />);
   expect(screen.getByText(/بانتظار موافقة المالك/)).toBeInTheDocument();

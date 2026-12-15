@@ -30,7 +30,7 @@ export default async function SupplierNegotiationsPage({ searchParams }: { searc
         <Button type="submit" variant="outline">بحث</Button>
       </form>
       <NegotiationTabs base="/supplier/negotiations" current={filter} />
-      <p className="text-xs text-muted">ردّ خلال 48 ساعة من آخر عرض، وإلا ينتهي التفاوض تلقائياً.</p>
+      <p className="text-xs text-muted">ردّ خلال 72 ساعة من آخر عرض، وإلا ينتهي التفاوض تلقائياً.</p>
       <NegotiationList rows={rows} base="/supplier/negotiations" />
     </div>
   );

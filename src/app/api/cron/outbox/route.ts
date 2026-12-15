@@ -27,7 +27,7 @@ async function runOrderTimeouts(): Promise<{ cancelled: number; completed: numbe
   }
 }
 
-// Expire negotiations with no reply in 48 h and binding quotes past their validity; never blocks sending.
+// Expire negotiations with no reply in 72 h and binding quotes past their validity; never blocks sending.
 async function runNegotiationTimeouts(): Promise<{ expired: number; quotes_expired: number } | null> {
   try {
     const { data, error } = await createAdminSupabase().rpc("run_negotiation_timeouts");

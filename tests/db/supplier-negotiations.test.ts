@@ -77,7 +77,7 @@ test("accept prices the quote in the database", async () => {
   await call(owner, "negotiation_accept", id);
   const v = await view(owner, id);
   expect(v.status).toBe("agreed");
-  expect(v.quote).toMatchObject({ status: "active", quantity: 2, unit_price: 380000, items_total: 760000, discount_total: 140000,
+  expect(v.quote).toMatchObject({ status: "active", quantity: 2, unit_price: 380000, items_total: 760000, discount_total: 0,
     delivery_fee: 10000, installation_fee: 0, vat_rate: 15, vat_amount: 115500, total: 885500, lead_days_min: 3, lead_days_max: 6 });
   expect(hoursFromNow(v.quote.valid_until)).toBeGreaterThan(119.9);
   expect(hoursFromNow(v.quote.valid_until)).toBeLessThan(120.1);
@@ -217,6 +217,8 @@ test("short stock waits for the supplier, and the supplier cannot reprice a quot
   await expectError(call(s.user, "supplier_confirm_order", order, { unit_price: 1 }), "QUOTE_LOCKED");
   await expectError(call(s.user, "supplier_confirm_order", order, { delivery_fee: 0 }), "QUOTE_LOCKED");
   const day = (n: number) => { const d = new Date(Date.now() + 3 * 3600e3); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  await call(s.user, "supplier_confirm_order", order, { eta_from: day(5), eta_to: day(9) });
-  expect(await orderView(owner, order)).toMatchObject({ needs_owner_approval: true, eta_from: day(5) });
+  const o = await orderView(owner, order);
+  await call(s.user, "supplier_confirm_order", order, { unit_price: o.unit_price, delivery_fee: o.delivery_fee,
+    installation_fee: o.installation_fee, eta_from: day(5), eta_to: day(9) });
+  expect(await orderView(owner, order)).toMatchObject({ needs_owner_approval: true, eta_from: day(5), unit_price: o.unit_price });
 });

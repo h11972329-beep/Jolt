@@ -317,7 +317,6 @@ declare
   items bigint;
   vat int := 0;
   vat_amt bigint;
-  list_unit bigint;
   qid uuid;
 begin
   if n.status <> 'open' then
@@ -351,13 +350,13 @@ begin
     vat := 15;
   end if;
   vat_amt := round((items + dfee + ifee) * vat / 100.0)::bigint;
-  list_unit := coalesce(v.base_price, pr.base_price);
+  -- No «saving» on a quote: a negotiated price has no verifiable reference price to compare against.
 
   insert into public.supplier_quotes (negotiation_id, product_id, variant_id, supplier_id, owner_id, city_id, quantity, with_delivery,
     with_installation, product_name, variant_name, unit_price, items_total, discount_total, delivery_fee, installation_fee, vat_rate,
     vat_amount, total, lead_days_min, lead_days_max, warranty, sale_terms, return_policy, valid_until)
   values (n.id, n.product_id, n.variant_id, n.supplier_id, n.owner_id, n.city_id, last.quantity, n.with_delivery, n.with_installation,
-    pr.name, v.name, last.unit_price, items, greatest(coalesce(list_unit, 0) * last.quantity - items, 0), dfee, ifee, vat, vat_amt,
+    pr.name, v.name, last.unit_price, items, 0, dfee, ifee, vat, vat_amt,
     items + dfee + ifee + vat_amt, lmin, lmax, pr.warranty, pr.sale_terms, pr.return_policy,
     now() + make_interval(days => case when last.actor = 'supplier' then coalesce(last.valid_days, 3) else 3 end))
   returning id into qid;
@@ -685,7 +684,8 @@ begin
     raise exception 'BAD_STATE' using errcode = '23514';
   end if;
   -- An order from a binding quote keeps its price: only the delivery dates may change (with the owner's approval).
-  if o.quote_id is not null and (unit is not null or dfee is not null or ifee is not null) then
+  if o.quote_id is not null and ((unit is not null and unit <> o.unit_price) or (dfee is not null and dfee <> o.delivery_fee)
+                                  or (ifee is not null and ifee <> o.installation_fee)) then
     raise exception 'QUOTE_LOCKED' using errcode = '23514';
   end if;
   if (unit is not null and unit not between 0 and 1000000000) or (dfee is not null and dfee not between 0 and 10000000)

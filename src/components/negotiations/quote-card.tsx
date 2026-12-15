@@ -20,7 +20,6 @@ export function QuoteCard({ quote: q, canBuy, orderHref }: { quote: Quote; canBu
       <h2 className="font-bold text-ink">عرض سعر نهائي ملزم — صالح حتى {when.format(new Date(q.validUntil))}</h2>
       <dl>
         <Line label={`${q.quantity} × ${formatSAR(q.unitPrice)}`} value={formatSAR(q.itemsTotal)} />
-        {q.discountTotal > 0 && <Line label="وفّرت مقارنة بالسعر الأساسي" value={formatSAR(q.discountTotal)} />}
         {q.deliveryFee > 0 && <Line label="التوصيل" value={formatSAR(q.deliveryFee)} />}
         {q.installationFee > 0 && <Line label="التركيب" value={formatSAR(q.installationFee)} />}
         {q.vatRate > 0 && <Line label={`ضريبة القيمة المضافة ${q.vatRate}%`} value={formatSAR(q.vatAmount)} />}

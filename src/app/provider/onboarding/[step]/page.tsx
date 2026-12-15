@@ -39,8 +39,9 @@ async function Body({ step, me, locked }: { step: ProviderStepKey; me: ProviderR
       return <BusinessForm {...common} action={saveProviderStep.bind(null, "business", "wizard")} cities={cities} initial={me} />;
     }
     case "coverage": {
-      const { cities } = await loadReference();
-      return <CoverageForm {...common} action={saveProviderStep.bind(null, "coverage", "wizard")} cities={cities} initial={me!.coverage} />;
+      const { cities, districts } = await loadReference();
+      return <CoverageForm {...common} action={saveProviderStep.bind(null, "coverage", "wizard")} cities={cities} districts={districts}
+        districtRates={me!.districtRates} initial={me!.coverage} />;
     }
     case "services": {
       const rows = await listMyServices(me!.id);

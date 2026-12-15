@@ -4,19 +4,22 @@ import { FieldError, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StepFooter } from "@/components/onboarding/fields";
 import type { StepState } from "@/app/owner/onboarding/actions";
-import type { CoverageRow } from "@/lib/provider/schemas";
+import type { CoverageRow, DistrictRate } from "@/lib/provider/schemas";
 
 type Props = {
   action: (prev: StepState, fd: FormData) => Promise<StepState>; cities: { id: number; name: string }[]; initial: CoverageRow[];
+  /** Active districts; a checked city lists its own with an optional fee and time each. */
+  districts?: { id: number; cityId: number; name: string }[]; districtRates?: DistrictRate[];
   locked?: boolean; backHref?: string; footerLabel?: string;
 };
 
 const riyals = (h: number) => String(h / 100);
 
 /** Cities the provider serves; each checked city asks for its delivery fee and travel time. */
-export function CoverageForm({ action, cities, initial, locked, backHref, footerLabel }: Props) {
+export function CoverageForm({ action, cities, initial, districts = [], districtRates = [], locked, backHref, footerLabel }: Props) {
   const [state, formAction, pending] = useActionState<StepState, FormData>(action, { ok: false });
   const saved = new Map(initial.map((r) => [r.cityId, r]));
+  const savedRates = new Map(districtRates.map((r) => [r.districtId, r]));
   const [checked, setChecked] = useState<Set<number>>(() => new Set(initial.map((r) => r.cityId)));
   // After a failed save the form shows what was sent, including which cities were ticked.
   const [seen, setSeen] = useState(state);
@@ -61,6 +64,32 @@ export function CoverageForm({ action, cities, initial, locked, backHref, footer
                         defaultValue={value(`minutes_${c.id}`, row ? String(row.travelMinutes) : "")} />
                     </div>
                   </div>
+                )}
+                {on && districts.some((d) => d.cityId === c.id) && (
+                  <details className="mt-3 rounded-control border border-line/70 bg-white p-3"
+                    open={districts.some((d) => d.cityId === c.id && (savedRates.has(d.id) || !!value(`dfee_${d.id}`, "")))}>
+                    <summary className="cursor-pointer text-sm font-medium text-jolt">أسعار حسب الحي (اختياري)</summary>
+                    <p className="mt-2 text-xs text-muted">{`اترك الحي فارغاً ليأخذ رسوم ${c.name} وزمن وصولها.`}</p>
+                    <ul className="mt-2 space-y-3">
+                      {districts.filter((d) => d.cityId === c.id).map((d) => {
+                        const r = savedRates.get(d.id);
+                        return (
+                          <li key={d.id} className="grid grid-cols-2 gap-3">
+                            <div>
+                              <Label htmlFor={`dfee-${d.id}`}>{`رسوم التوصيل إلى ${d.name} (ر.س)`}</Label>
+                              <Input id={`dfee-${d.id}`} name={`dfee_${d.id}`} inputMode="decimal" dir="ltr" className="text-end"
+                                placeholder={row ? riyals(row.deliveryFee) : ""} defaultValue={value(`dfee_${d.id}`, r ? riyals(r.deliveryFee) : "")} />
+                            </div>
+                            <div>
+                              <Label htmlFor={`dmin-${d.id}`}>{`زمن الوصول إلى ${d.name} (دقيقة)`}</Label>
+                              <Input id={`dmin-${d.id}`} name={`dmin_${d.id}`} inputMode="numeric" dir="ltr" className="text-end"
+                                placeholder={row ? String(row.travelMinutes) : ""} defaultValue={value(`dmin_${d.id}`, r ? String(r.travelMinutes) : "")} />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
                 )}
               </li>
             );

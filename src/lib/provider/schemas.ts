@@ -27,24 +27,49 @@ export function parseBusiness(raw: Record<string, unknown>): Parsed<"business_na
 
 export type CoverageRow = { cityId: number; deliveryFee: number; travelMinutes: number };
 /** Checkboxes `city_<id>` with `fee_<id>` (riyals, empty = free) and `minutes_<id>`; unchecked cities are ignored. */
+/** Riyals text → halalas in 0..100000, or null when out of range or not a number. Empty = 0 (free delivery). */
+function feeHalalas(raw: unknown): number | null {
+  const v = digits(raw);
+  try {
+    const fee = v === "" ? 0 : toHalalas(v);
+    return fee >= 0 && fee <= 100000 ? fee : null;
+  } catch {
+    return null;
+  }
+}
+const okMinutes = (v: string) => /^\d+$/.test(v) && Number(v) >= 5 && Number(v) <= 600;
+const FEE_RANGE = "رسوم التوصيل بين 0 و1000 ريال";
+const MINUTES_RANGE = "زمن الوصول بالدقائق بين 5 و600";
+
+/** Checkboxes `city_<id>` with `fee_<id>` (riyals, empty = free) and `minutes_<id>`; unchecked cities are ignored. */
 export function parseCoverage(raw: Record<string, unknown>): Parsed<"coverage", CoverageRow[]> {
   const ids = Object.keys(raw).map((k) => /^city_(\d+)$/.exec(k)?.[1]).filter((v): v is string => !!v && !!raw[`city_${v}`]);
   if (!ids.length) return { ok: false, errors: { coverage: "اختر مدينة واحدة على الأقل" } };
   const rows: CoverageRow[] = [];
   for (const c of ids.map(Number).sort((a, b) => a - b)) {
     const minutes = digits(raw[`minutes_${c}`]);
-    if (!/^\d+$/.test(minutes) || Number(minutes) < 5 || Number(minutes) > 600) {
-      return { ok: false, errors: { coverage: "زمن الوصول بالدقائق بين 5 و600" } };
-    }
-    const feeRaw = digits(raw[`fee_${c}`]);
-    let fee = 0;
-    try {
-      fee = feeRaw === "" ? 0 : toHalalas(feeRaw);
-    } catch {
-      fee = -1;
-    }
-    if (fee < 0 || fee > 100000) return { ok: false, errors: { coverage: "رسوم التوصيل بين 0 و1000 ريال" } };
+    if (!okMinutes(minutes)) return { ok: false, errors: { coverage: MINUTES_RANGE } };
+    const fee = feeHalalas(raw[`fee_${c}`]);
+    if (fee === null) return { ok: false, errors: { coverage: FEE_RANGE } };
     rows.push({ cityId: c, deliveryFee: fee, travelMinutes: Number(minutes) });
+  }
+  return { ok: true, data: rows };
+}
+
+export type DistrictRate = { districtId: number; deliveryFee: number; travelMinutes: number };
+/** Optional per-district prices `dfee_<id>` and `dmin_<id>`: both filled sets the district's own price, both blank keeps the city's. */
+export function parseDistrictRates(raw: Record<string, unknown>): Parsed<"coverage", DistrictRate[]> {
+  const ids = [...new Set(Object.keys(raw).map((k) => /^d(?:fee|min)_(\d+)$/.exec(k)?.[1]).filter((v): v is string => !!v))]
+    .map(Number).sort((a, b) => a - b);
+  const rows: DistrictRate[] = [];
+  for (const d of ids) {
+    const fee = digits(raw[`dfee_${d}`]), minutes = digits(raw[`dmin_${d}`]);
+    if (fee === "" && minutes === "") continue;
+    if (fee === "" || minutes === "") return { ok: false, errors: { coverage: "أدخل رسوم التوصيل وزمن الوصول للحي معاً، أو اتركهما فارغين" } };
+    const halalas = feeHalalas(fee);
+    if (halalas === null) return { ok: false, errors: { coverage: FEE_RANGE } };
+    if (!okMinutes(minutes)) return { ok: false, errors: { coverage: MINUTES_RANGE } };
+    rows.push({ districtId: d, deliveryFee: halalas, travelMinutes: Number(minutes) });
   }
   return { ok: true, data: rows };
 }

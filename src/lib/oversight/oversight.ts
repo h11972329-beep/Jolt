@@ -117,6 +117,12 @@ export const toCity = (raw: unknown): City => {
     suppliers: num(r.suppliers), orders: num(r.orders) };
 };
 
+export type District = { id: number; cityId: number; nameAr: string; active: boolean; chalets: number; providers: number };
+export const toDistrict = (raw: unknown): District => {
+  const r = raw as Raw;
+  return { id: num(r.id), cityId: num(r.city_id), nameAr: str(r.name_ar), active: r.active === true, chalets: num(r.chalets), providers: num(r.providers) };
+};
+
 // Schemas: each refusal carries the database's own code, so the same Arabic text shows either way.
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const sized = (min: number, max: number, code: string) => z.unknown().optional().transform(text).refine((v) => v.length >= min && v.length <= max, code);
@@ -155,5 +161,12 @@ export const citySchema = z.object({
   name_ar: sized(2, 60, "CITY_NAME_INVALID"),
   name_en: sized(2, 60, "CITY_NAME_INVALID"),
   region: sized(0, 60, "CITY_NAME_INVALID").transform((v) => v || null),
+  active: flag,
+});
+
+export const districtSchema = z.object({
+  id: z.unknown().optional().transform(text).refine((v) => v === "" || /^\d+$/.test(v), "NOT_FOUND").transform((v) => (v === "" ? null : Number(v))),
+  city: z.unknown().optional().transform(text).refine((v) => /^\d+$/.test(v), "NOT_FOUND").transform(Number),
+  name_ar: sized(2, 60, "DISTRICT_NAME_INVALID"),
   active: flag,
 });

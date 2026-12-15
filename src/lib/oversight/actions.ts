@@ -1,11 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { purchaseErrorMessage } from "@/lib/purchases/errors";
 import {
-  agreementSchema, citySchema, commissionSchema, complaintSchema, decisionSchema, messageSchema, replySchema, reportSchema, reviewSchema,
+  agreementSchema, citySchema, commissionSchema, districtSchema, complaintSchema, decisionSchema, messageSchema, replySchema, reportSchema, reviewSchema,
 } from "./oversight";
 
 export type OversightActionResult = { ok: boolean; message?: string };
@@ -151,5 +151,18 @@ export async function saveCity(_prev: OversightActionResult, fd: FormData): Prom
   const { error } = await call("admin_save_city", { p_id: d.id, p_name_ar: d.name_ar, p_name_en: d.name_en, p_region: d.region, p_active: d.active });
   if (error) return fail(error);
   refresh("/admin/cities");
+  updateTag("onboarding_reference"); // the owner's chalet form lists active cities from the cached reference data
   return { ok: true, message: d.id ? "حُفظت المدينة" : "أُضيفت المدينة" };
+}
+
+/** Adds a district to a city, or renames it or switches it off. Districts are never deleted. */
+export async function saveDistrict(_prev: OversightActionResult, fd: FormData): Promise<OversightActionResult> {
+  const parsed = districtSchema.safeParse({ id: get(fd, "id"), city: get(fd, "city"), name_ar: get(fd, "name_ar"), active: get(fd, "active") });
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
+  const d = parsed.data;
+  const { error } = await call("admin_save_district", { p_id: d.id, p_city: d.city, p_name: d.name_ar, p_active: d.active });
+  if (error) return fail(error);
+  refresh(`/admin/cities/${d.city}`);
+  updateTag("onboarding_reference");
+  return { ok: true, message: d.id ? "حُفظ الحي" : "أُضيف الحي" };
 }

@@ -30,9 +30,12 @@ function formValues(form: FormData): Record<string, string | string[]> {
 }
 
 const isSlugConflict = (e: { code?: string; message?: string } | null) => e?.code === "23505" && /slug/.test(e.message ?? "");
+const DISTRICT_INVALID = "اختر حياً من أحياء المدينة المختارة";
+const isDistrictInvalid = (e: { message?: string } | null) => !!e?.message?.includes("DISTRICT_INVALID");
 
 function detailsRow(d: DetailsData) {
-  return { name: d.name, type: d.type, city_id: d.cityId, address: d.address, description: d.description, lat: d.lat, lng: d.lng, slug: d.slug };
+  return { name: d.name, type: d.type, city_id: d.cityId, district_id: d.districtId, address: d.address, description: d.description,
+    lat: d.lat, lng: d.lng, slug: d.slug };
 }
 
 /** Recomputes progress after a save and records the furthest step reached. */
@@ -52,6 +55,7 @@ export async function createProperty(_prev: StepState, form: FormData): Promise<
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values };
   const sb = await createServerSupabase();
   const { data, error } = await sb.from("properties").insert({ owner_id: user.id, ...detailsRow(parsed.data) }).select("id").single();
+  if (isDistrictInvalid(error)) return { ok: false, errors: { district: DISTRICT_INVALID }, values };
   if (error || !data) return { ok: false, errors: { [isSlugConflict(error) ? "slug" : "form"]: isSlugConflict(error) ? SLUG_TAKEN : FAILED }, values };
   await refreshProgress(data.id, "details");
   redirect(`/owner/onboarding/${data.id}/facilities`);
@@ -75,7 +79,7 @@ async function persistStep(id: string, step: StepKey, form: FormData): Promise<S
       const row = detailsRow(r.data);
       const { error } = await sb.from("properties")
         .update(property.status === "draft" ? row : { ...row, slug: undefined }).eq("id", id);
-      if (error) return fail(isSlugConflict(error) ? { slug: SLUG_TAKEN } : { form: dbErrorMessage(error) });
+      if (error) return fail(isSlugConflict(error) ? { slug: SLUG_TAKEN } : isDistrictInvalid(error) ? { district: DISTRICT_INVALID } : { form: dbErrorMessage(error) });
       break;
     }
     case "facilities": {

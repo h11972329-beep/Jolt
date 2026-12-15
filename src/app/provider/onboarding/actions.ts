@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { loadMyProvider } from "@/lib/provider/data.server";
-import { parseBusiness, parseCoverage, parsePaymentMethods } from "@/lib/provider/schemas";
+import { parseBusiness, parseCoverage, parseDistrictRates, parsePaymentMethods } from "@/lib/provider/schemas";
 import { parseBank } from "@/lib/onboarding/schemas";
 import { providerErrorMessage } from "@/lib/provider/errors";
 import { providerStage } from "@/lib/provider/steps";
@@ -40,6 +40,8 @@ export async function saveProviderStep(step: ProviderFormStep, mode: "wizard" | 
   } else if (step === "coverage") {
     const p = parseCoverage(values);
     if (!p.ok) return fail(p.errors);
+    const rates = parseDistrictRates(values);
+    if (!rates.ok) return fail(rates.errors);
     const keep = p.data.map((r) => r.cityId);
     // Upsert first: if the delete then fails, the provider keeps extra cities rather than none.
     const up = await sb.from("provider_coverage").upsert(
@@ -48,6 +50,19 @@ export async function saveProviderStep(step: ProviderFormStep, mode: "wizard" | 
     if (up.error) return fail({ form: FAILED });
     const del = await sb.from("provider_coverage").delete().eq("provider_id", me!.id).not("city_id", "in", `(${keep.join(",")})`);
     if (del.error) return fail({ form: FAILED });
+    // District prices: filled districts are kept, blank ones fall back to the city's price. Leaving a city already
+    // dropped its districts (database trigger).
+    const keepDistricts = rates.data.map((r) => r.districtId);
+    if (keepDistricts.length) {
+      const ur = await sb.from("provider_district_rates").upsert(
+        rates.data.map((r) => ({ provider_id: me!.id, district_id: r.districtId, delivery_fee: r.deliveryFee, travel_minutes: r.travelMinutes })),
+        { onConflict: "provider_id,district_id" });
+      if (ur.error) return fail({ coverage: ur.error.message.includes("DISTRICT_INVALID") ? "اختر أحياء من المدن التي تخدمها" : FAILED });
+    }
+    const dr = keepDistricts.length
+      ? await sb.from("provider_district_rates").delete().eq("provider_id", me!.id).not("district_id", "in", `(${keepDistricts.join(",")})`)
+      : await sb.from("provider_district_rates").delete().eq("provider_id", me!.id);
+    if (dr.error) return fail({ form: FAILED });
   } else if (step === "payments") {
     const methods = values.method as string[];
     const p = parsePaymentMethods({ cash: methods.includes("cash"), online: methods.includes("online") });

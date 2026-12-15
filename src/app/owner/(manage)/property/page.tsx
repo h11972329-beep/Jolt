@@ -33,8 +33,8 @@ export default async function PropertyPage({ searchParams }: { searchParams: Pro
         </div>
         <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft sm:p-7">
           <TabsContent value="details" className="mt-0">
-            <DetailsForm {...common("details")} cities={ref.cities} slugLocked={p.status !== "draft"} initial={{
-              name: p.name, type: p.type, cityId: p.cityId, address: p.address ?? "", description: p.description ?? "",
+            <DetailsForm {...common("details")} cities={ref.cities} districts={ref.districts} slugLocked={p.status !== "draft"} initial={{
+              name: p.name, type: p.type, cityId: p.cityId, districtId: p.districtId, address: p.address ?? "", description: p.description ?? "",
               location: p.lat !== null && p.lng !== null ? `${p.lat}, ${p.lng}` : "", slug: p.slug,
             }} />
           </TabsContent>

@@ -37,15 +37,15 @@ export function TextField({
 }
 
 export function SelectField({
-  label, name, error, required, children, defaultValue,
-}: { label: string; name: string; error?: string; required?: boolean; children: React.ReactNode; defaultValue?: string }) {
+  label, name, error, required, children, defaultValue, onChange,
+}: { label: string; name: string; error?: string; required?: boolean; children: React.ReactNode; defaultValue?: string; onChange?: (value: string) => void }) {
   const id = `f-${name}`;
   return (
     <div>
       <Label htmlFor={id} required={required}>{label}</Label>
       {/* Keyed by its value: React's form reset after an action would otherwise drop a select back to its first default. */}
       <select
-        key={defaultValue} id={id} name={name} defaultValue={defaultValue}
+        key={defaultValue} id={id} name={name} defaultValue={defaultValue} onChange={onChange ? (ev) => onChange(ev.target.value) : undefined}
         aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
         className={cn(fieldClass, "h-11 appearance-none")}
       >

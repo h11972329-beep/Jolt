@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "الإعدادات" };
 
 export default async function ProviderSettingsPage() {
   await requireRole("provider");
-  const [me, { cities }] = await Promise.all([loadMyProvider(), loadReference()]);
+  const [me, { cities, districts }] = await Promise.all([loadMyProvider(), loadReference()]);
   if (!me) redirect("/provider/onboarding/business");
   const stage = providerStage(me);
   const locked = stage === "in_review";
@@ -31,7 +31,7 @@ export default async function ProviderSettingsPage() {
       </section>
       <section aria-labelledby="s-coverage" className={section}>
         <h2 id="s-coverage" className={h}>مدن التغطية</h2>
-        <CoverageForm action={saveProviderStep.bind(null, "coverage", "settings")} cities={cities} initial={me.coverage} locked={locked} footerLabel="حفظ" />
+        <CoverageForm action={saveProviderStep.bind(null, "coverage", "settings")} cities={cities} districts={districts} districtRates={me.districtRates} initial={me.coverage} locked={locked} footerLabel="حفظ" />
       </section>
       <section aria-labelledby="s-payments" className={section}>
         <h2 id="s-payments" className={h}>طرق الدفع</h2>

@@ -3,7 +3,7 @@ import type { ReachRow } from "@/components/provider/service-reach";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { storagePublicBase } from "@/lib/supabase/public";
 import type { BankAccount } from "@/lib/onboarding/data.server";
-import type { AvailabilityData, CoverageRow } from "@/lib/provider/schemas";
+import type { AvailabilityData, CoverageRow, DistrictRate } from "@/lib/provider/schemas";
 import { EMPTY_COMPLETION, type ProviderCompletion, type ProviderStatus } from "@/lib/provider/steps";
 
 export type ServiceStatus = "pending_review" | "active" | "inactive";
@@ -11,7 +11,7 @@ export type ServiceStatus = "pending_review" | "active" | "inactive";
 export type ProviderRecord = {
   id: string; businessName: string; crNumber: string | null; contactPhone: string; cityId: number | null; description: string | null;
   acceptsCash: boolean; acceptsOnline: boolean; status: ProviderStatus; submittedAt: string | null; reviewNote: string | null;
-  coverage: CoverageRow[]; completion: ProviderCompletion; bank: BankAccount | null;
+  coverage: CoverageRow[]; districtRates: DistrictRate[]; completion: ProviderCompletion; bank: BankAccount | null;
 };
 
 /** The signed-in provider's own row (null before the business step is saved). */
@@ -20,7 +20,7 @@ export async function loadMyProvider(): Promise<ProviderRecord | null> {
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return null;
   const { data: p } = await sb.from("service_providers")
-    .select("id, business_name, cr_number, contact_phone, base_city_id, description, accepts_cash, accepts_online, status, submitted_at, review_note, provider_coverage(city_id, delivery_fee, travel_minutes)")
+    .select("id, business_name, cr_number, contact_phone, base_city_id, description, accepts_cash, accepts_online, status, submitted_at, review_note, provider_coverage(city_id, delivery_fee, travel_minutes), provider_district_rates(district_id, delivery_fee, travel_minutes)")
     .eq("user_id", auth.user.id).maybeSingle();
   if (!p) return null;
   const [{ data: completion }, { data: bank }] = await Promise.all([
@@ -35,6 +35,8 @@ export async function loadMyProvider(): Promise<ProviderRecord | null> {
     coverage: ((p.provider_coverage ?? []) as { city_id: number; delivery_fee: number; travel_minutes: number }[])
       .map((c) => ({ cityId: c.city_id, deliveryFee: Number(c.delivery_fee), travelMinutes: c.travel_minutes }))
       .sort((a, b) => a.cityId - b.cityId),
+    districtRates: ((p.provider_district_rates ?? []) as { district_id: number; delivery_fee: number; travel_minutes: number }[])
+      .map((r) => ({ districtId: r.district_id, deliveryFee: Number(r.delivery_fee), travelMinutes: r.travel_minutes })),
     completion: (completion as ProviderCompletion | null) ?? EMPTY_COMPLETION,
     bank: bank ? { bankName: bank.bank_name, iban: bank.iban, beneficiaryName: bank.beneficiary_name, nationalIdLast4: bank.national_id_last4 ?? "", status: bank.verification_status } : null,
   };

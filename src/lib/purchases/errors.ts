@@ -59,6 +59,9 @@ const MESSAGES: Record<string, string> = {
   COMMISSION_INVALID: "نسبة العمولة بين 0% و30% ولكل فئة نسبة واحدة",
   CITY_EXISTS: "توجد مدينة بهذا الاسم",
   CITY_NAME_INVALID: "اسم المدينة بين حرفين و60 حرفاً",
+  DISTRICT_EXISTS: "يوجد حي بهذا الاسم في المدينة",
+  DISTRICT_NAME_INVALID: "اسم الحي بين حرفين و60 حرفاً",
+  DISTRICT_INVALID: "اختر حياً مفعّلاً من أحياء المدينة نفسها",
 };
 export const PURCHASE_FALLBACK = "تعذّر تنفيذ الطلب، حاول مرة أخرى";
 const CODE = new RegExp(`\\b(${Object.keys(MESSAGES).sort((a, b) => b.length - a.length).join("|")})\\b`);

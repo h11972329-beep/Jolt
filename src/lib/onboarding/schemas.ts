@@ -47,13 +47,15 @@ export const PRICE_MSG = "أدخل السعر بالريال، مثل 850";
 // Step 1 — details
 export type DetailsData = {
   name: string; type: "chalet" | "rest_house" | "villa"; cityId: number; address: string; description: string;
-  lat: number | null; lng: number | null; slug: string;
+  lat: number | null; lng: number | null; slug: string; districtId: number | null;
 };
-export function parseDetails(raw: Record<string, unknown>): Parsed<"name" | "type" | "city" | "address" | "description" | "location" | "slug", DetailsData> {
+export function parseDetails(raw: Record<string, unknown>): Parsed<"name" | "type" | "city" | "district" | "address" | "description" | "location" | "slug", DetailsData> {
   const schema = z.object({
     name: z.preprocess(trimmed, z.string().min(2, "اسم الشاليه قصير جداً").max(80, "اسم الشاليه طويل جداً")),
     type: z.preprocess((v) => str(v) || "chalet", z.enum(["chalet", "rest_house", "villa"], { message: "اختر نوع العقار" })),
     city: z.preprocess(digits, z.string().regex(/^\d+$/, "اختر المدينة")).transform(Number),
+    // Optional; the database checks it is an active district of the chosen city.
+    district: z.preprocess(digits, z.string().regex(/^\d*$/, "اختر الحي من القائمة")).transform((v) => (v === "" ? null : Number(v))),
     address: z.preprocess(trimmed, z.string().min(1, "أدخل العنوان").max(200, "العنوان طويل جداً")),
     description: z.preprocess(trimmed, z.string().min(1, "اكتب وصفاً للشاليه").max(2000, "الوصف طويل جداً")),
     location: z.preprocess(trimmed, z.string().transform((v, ctx) => {
@@ -68,7 +70,7 @@ export function parseDetails(raw: Record<string, unknown>): Parsed<"name" | "typ
     })),
   }).transform((d) => ({
     name: d.name, type: d.type, cityId: d.city, address: d.address, description: d.description,
-    lat: d.location?.lat ?? null, lng: d.location?.lng ?? null, slug: d.slug,
+    lat: d.location?.lat ?? null, lng: d.location?.lng ?? null, slug: d.slug, districtId: d.district,
   }));
   return run(schema, raw);
 }

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +27,7 @@ export function CityRow({ city, action }: { city: City; action: OrderAction }) {
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={city.active} />مفعّلة للاختيارات الجديدة</label>
         <span className="text-muted">{city.suppliers} موردين · {city.orders} طلبات</span>
+        <Link href={`/admin/cities/${city.id}`} aria-label={`أحياء ${city.nameAr}`} className="font-medium text-jolt hover:underline">الأحياء</Link>
         <Button type="submit" size="sm" variant="outline" loading={pending}>حفظ</Button>
       </div>
       {!state.ok && state.message && <FieldError>{state.message}</FieldError>}

@@ -14,6 +14,7 @@ export type OnboardingProperty = {
   name: string;
   type: "chalet" | "rest_house" | "villa";
   cityId: number;
+  districtId: number | null;
   address: string | null;
   description: string | null;
   lat: number | null;
@@ -52,7 +53,7 @@ export async function loadProperty(id: string): Promise<OnboardingProperty | nul
   const sb = await createServerSupabase();
   const { data: p } = await sb
     .from("properties")
-    .select(`id, owner_id, slug, name, type, city_id, address, description, lat, lng, rooms_count, facilities_count, max_guests,
+    .select(`id, owner_id, slug, name, type, city_id, district_id, address, description, lat, lng, rooms_count, facilities_count, max_guests,
       check_in_time, check_out_time, booking_mode, booking_unit, min_nights, working_days, cancellation_policy_id,
       license_number, status, onboarding_step, updated_at,
       property_images(id, path, is_cover, sort_order, caption), property_amenities(amenity_id),
@@ -81,7 +82,7 @@ export async function loadProperty(id: string): Promise<OnboardingProperty | nul
   const weekendPrice = rules.find((r) => r.kind === "weekday" && sameDays(r.weekdays))?.price ?? null;
 
   const property: Omit<OnboardingProperty, "snapshot"> = {
-    id: p.id, slug: p.slug, name: p.name, type: p.type, cityId: p.city_id, address: p.address, description: p.description,
+    id: p.id, slug: p.slug, name: p.name, type: p.type, cityId: p.city_id, districtId: p.district_id ?? null, address: p.address, description: p.description,
     lat: p.lat, lng: p.lng, roomsCount: p.rooms_count, facilitiesCount: p.facilities_count, maxGuests: p.max_guests,
     checkIn: hhmm(p.check_in_time, "16:00"), checkOut: hhmm(p.check_out_time, "12:00"), bookingMode: p.booking_mode,
     bookingUnit: p.booking_unit, minNights: p.min_nights, workingDays: p.working_days ?? [],
@@ -123,6 +124,8 @@ export async function listOwnerProperties(ownerId: string): Promise<OwnerPropert
 
 export type Reference = {
   cities: { id: number; name: string }[];
+  /** Active districts of every city; a chalet may name one, and providers may price delivery per district. */
+  districts: { id: number; cityId: number; name: string }[];
   amenities: { id: number; name: string; icon: string | null }[];
   policies: { id: string; name: string; description: string | null }[];
   plans: { id: string; key: string; name: string; description: string | null; price: number; marketplace: boolean }[];
@@ -134,15 +137,17 @@ export async function loadReference(): Promise<Reference> {
   cacheLife("hours");
   cacheTag("onboarding_reference");
   const sb = createPublicSupabase();
-  if (!sb) return { cities: [], amenities: [], policies: [], plans: [] };
-  const [cities, amenities, policies, plans] = await Promise.all([
+  if (!sb) return { cities: [], districts: [], amenities: [], policies: [], plans: [] };
+  const [cities, districts, amenities, policies, plans] = await Promise.all([
     sb.from("cities").select("id, name_ar").eq("active", true).order("id"),
+    sb.from("districts").select("id, city_id, name_ar").eq("active", true).order("name_ar"),
     sb.from("amenities").select("id, name_ar, icon").order("id"),
     sb.from("cancellation_policies").select("id, name, description, created_at").is("owner_id", null).order("created_at"),
     sb.from("plans").select("id, key, name, description, price_monthly, features, sort_order").eq("audience", "owner").eq("active", true).order("sort_order"),
   ]);
   return {
     cities: (cities.data ?? []).map((c) => ({ id: c.id, name: c.name_ar })),
+    districts: (districts.data ?? []).map((d) => ({ id: d.id, cityId: d.city_id, name: d.name_ar })),
     amenities: (amenities.data ?? []).map((a) => ({ id: a.id, name: a.name_ar, icon: a.icon })),
     policies: (policies.data ?? []).map((p) => ({ id: p.id, name: p.name, description: p.description })),
     plans: (plans.data ?? []).map((p) => ({

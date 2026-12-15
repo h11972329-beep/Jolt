@@ -36,8 +36,8 @@ function StepBody({ step, p, reference: ref }: { step: StepKey; p: OnboardingPro
   };
   switch (step) {
     case "details":
-      return <DetailsForm {...common} cities={ref.cities} initial={{
-        name: p.name, type: p.type, cityId: p.cityId, address: p.address ?? "", description: p.description ?? "",
+      return <DetailsForm {...common} cities={ref.cities} districts={ref.districts} initial={{
+        name: p.name, type: p.type, cityId: p.cityId, districtId: p.districtId, address: p.address ?? "", description: p.description ?? "",
         location: p.lat !== null && p.lng !== null ? `${p.lat}, ${p.lng}` : "", slug: p.slug,
       }} />;
     case "facilities":

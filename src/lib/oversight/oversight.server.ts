@@ -1,8 +1,8 @@
 import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
-  toCity, toComplaint, toCounts, toPartnerRow, toPerformance, toRating, toReport, toReview,
-  type City, type Complaint, type OfferReport, type PartnerCounts, type PartnerListKind, type PartnerListRow, type Performance,
+  toCity, toComplaint, toDistrict, toCounts, toPartnerRow, toPerformance, toRating, toReport, toReview,
+  type City, type Complaint, type District, type OfferReport, type PartnerCounts, type PartnerListKind, type PartnerListRow, type Performance,
   type Rating, type Review,
 } from "./oversight";
 
@@ -62,6 +62,7 @@ export async function adminCommissionState(): Promise<CommissionState> {
   };
 }
 export const adminCities = (): Promise<City[]> => list("admin_cities", {}, toCity);
+export const adminDistricts = (city: number): Promise<District[]> => list("admin_districts", { p_city: city }, toDistrict);
 export async function adminPartnerCounts(): Promise<PartnerCounts> {
   return toCounts(await rpc<unknown>("admin_partner_counts"));
 }

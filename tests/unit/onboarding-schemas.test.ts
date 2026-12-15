@@ -8,7 +8,7 @@ const POLICY = "6f1c2f9e-2d4b-4a3a-9c1e-0b2a3c4d5e6f";
 describe("details", () => {
   test("valid", () => {
     const r = parseDetails(details);
-    expect(r).toEqual({ ok: true, data: { name: "شاليه الورد", type: "chalet", cityId: 1, address: "حي النرجس", description: "شاليه عائلي", lat: null, lng: null, slug: "rose-chalet" } });
+    expect(r).toEqual({ ok: true, data: { name: "شاليه الورد", type: "chalet", cityId: 1, address: "حي النرجس", description: "شاليه عائلي", lat: null, lng: null, slug: "rose-chalet", districtId: null } });
   });
   test("short name", () => {
     expect(parseDetails({ ...details, name: "ش" })).toEqual({ ok: false, errors: { name: "اسم الشاليه قصير جداً" } });

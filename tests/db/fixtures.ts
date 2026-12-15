@@ -275,3 +275,18 @@ export async function payableSupplier(c: pg.Client, methods: Record<string, unkn
   await as(c, s.admin, () => c.query("select public.admin_review_payout($1, 'approve', null)", [s.supplierId]));
   return s;
 }
+
+export type OrderInput = { variant?: string | null; quantity?: number; delivery?: boolean; installation?: boolean; method?: string;
+  address?: string; note?: string | null };
+
+/** Quotes then places an order as `owner` with the quoted total; returns the order id and the quote. */
+export async function placeOrder(c: pg.Client, owner: string, product: string, city: number, o: OrderInput = {}) {
+  const i = { variant: null, quantity: 1, delivery: true, installation: false, method: "bank_transfer", address: "حي النرجس، شارع الأمير سلطان", note: null, ...o };
+  return as(c, owner, async () => {
+    const quote = (await c.query("select public.quote_order($1, $2, $3, $4, $5, $6, $7) q",
+      [product, i.variant, city, i.quantity, i.delivery, i.installation, i.method])).rows[0].q;
+    const id = (await c.query("select public.place_order($1) id", [{ product, variant: i.variant, city, quantity: i.quantity,
+      delivery: i.delivery, installation: i.installation, method: i.method, address: i.address, note: i.note, expected_total: quote.total }])).rows[0].id as string;
+    return { id, quote };
+  });
+}

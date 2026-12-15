@@ -15,9 +15,12 @@ export async function quoteOrder(a: QuoteArgs): Promise<QuoteResult> {
 }
 
 /** Whether the product shows «اشترِ المنتج» for the city, and the methods its supplier offers. */
-export async function purchaseOptions(product: string, city: number): Promise<{ buyable: boolean; methods: string[] }> {
+export async function purchaseOptions(product: string, city: number): Promise<{
+  buyable: boolean; methods: string[]; canNegotiate: boolean; negotiationId: string | null;
+}> {
   const sb = await createServerSupabase();
   const { data, error } = await sb.rpc("product_purchase_options", { p_product: product, p_city: city });
-  if (error || !data) return { buyable: false, methods: [] };
-  return { buyable: !!data.buyable, methods: (data.methods ?? []) as string[] };
+  if (error || !data) return { buyable: false, methods: [], canNegotiate: false, negotiationId: null };
+  return { buyable: !!data.buyable, methods: (data.methods ?? []) as string[], canNegotiate: !!data.negotiable,
+    negotiationId: typeof data.negotiation_id === "string" ? data.negotiation_id : null };
 }

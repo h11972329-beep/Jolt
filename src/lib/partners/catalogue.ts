@@ -27,7 +27,7 @@ export type PartnerProduct = {
   stock: { status: StockStatus | null; quantity: number | null } | null; offers: string[]; city: PartnerCity | null;
   freeDelivery: boolean; freeInstallation: boolean; vatNote: string;
   supplier: { tradeName: string; logoUrl: string | null; mainCity: string | null; about: string | null };
-  benefit: Benefit | null; buyable: boolean; methods: string[]; raw: Raw;
+  benefit: Benefit | null; buyable: boolean; methods: string[]; canNegotiate: boolean; negotiationId: string | null; raw: Raw;
 };
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -83,6 +83,6 @@ export function toPartnerProduct(raw: unknown, city: number, url: Url): PartnerP
     vatNote: !s.vat_registered ? VAT.none : p.prices_include_vat ? VAT.included : VAT.added,
     supplier: { tradeName: String(s.trade_name ?? ""), logoUrl: str(s.logo_path) ? url(String(s.logo_path)) : null,
       mainCity: str(s.main_city), about: str(s.about) },
-    benefit: (r.benefit ?? null) as Benefit | null, buyable: false, methods: [], raw: r,
+    benefit: (r.benefit ?? null) as Benefit | null, buyable: false, methods: [], canNegotiate: false, negotiationId: null, raw: r,
   };
 }

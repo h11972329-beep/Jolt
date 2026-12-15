@@ -35,6 +35,14 @@ const MESSAGES: Record<string, string> = {
   REASON_REQUIRED: "اكتب السبب (3–300 حرف)",
   TOO_MANY_FILES: "أرفقت 5 إيصالات لهذا الطلب، وهو الحد الأقصى",
   INQUIRY_LOCKED: "انتهت مدة المحادثة لهذا الطلب",
+  NEGOTIATION_OPEN: "لديك تفاوض مفتوح على هذا المنتج",
+  PRICE_INVALID: "اكتب سعراً صحيحاً للوحدة",
+  NOT_YOUR_TURN: "بانتظار رد الطرف الآخر",
+  TOO_MANY_OFFERS: "وصل التفاوض إلى 20 عرضاً، اقبل آخر عرض أو أنهِ التفاوض",
+  LEAD_DAYS_INVALID: "مدة التسليم غير صالحة (0–120 يوماً)",
+  VALIDITY_INVALID: "صلاحية العرض من يوم إلى 30 يوماً",
+  QUOTE_EXPIRED: "انتهت صلاحية عرض السعر أو تم استخدامه",
+  QUOTE_LOCKED: "سعر هذا الطلب ثابت بعرض سعر ملزم",
 };
 export const PURCHASE_FALLBACK = "تعذّر تنفيذ الطلب، حاول مرة أخرى";
 const CODE = new RegExp(`\\b(${Object.keys(MESSAGES).sort((a, b) => b.length - a.length).join("|")})\\b`);

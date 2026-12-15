@@ -28,7 +28,7 @@ test("the outbox cron runs the sender for the scheduler and reports counts", asy
   vi.stubEnv("CRON_SECRET", "s".repeat(20));
   const res = await GET(req(`Bearer ${"s".repeat(20)}`));
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ claimed: 0, sent: 0, skipped: 0, failed: 0, swept: 2, orders: null });
+  expect(await res.json()).toEqual({ claimed: 0, sent: 0, skipped: 0, failed: 0, swept: 2, orders: null, negotiations: null });
   processOutbox.mockRejectedValueOnce(new Error("db down"));
   expect((await GET(req(`Bearer ${"s".repeat(20)}`))).status).toBe(503);
 });
@@ -37,7 +37,7 @@ test("the outbox cron sweeps subscriptions first, and a failed sweep does not st
   vi.stubEnv("CRON_SECRET", "s".repeat(20));
   calls.length = 0;
   await GET(req(`Bearer ${"s".repeat(20)}`));
-  expect(calls).toEqual(["sweep_subscriptions", "run_order_timeouts", "outbox"]);
+  expect(calls).toEqual(["sweep_subscriptions", "run_order_timeouts", "run_negotiation_timeouts", "outbox"]);
   rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } } as never);
   const err = vi.spyOn(console, "error").mockImplementation(() => {});
   const res = await GET(req(`Bearer ${"s".repeat(20)}`));
@@ -56,5 +56,19 @@ test("the cron also runs the order timeouts, and a failure there does not stop s
   const res = await GET(req(`Bearer ${"s".repeat(20)}`));
   expect(res.status).toBe(200);
   expect((await res.json()).orders).toBeNull();
+  err.mockRestore();
+});
+
+test("the cron also runs the negotiation timeouts, and a failure there does not stop sending", async () => {
+  vi.stubEnv("CRON_SECRET", "s".repeat(20));
+  rpc.mockResolvedValueOnce({ data: 0, error: null } as never).mockResolvedValueOnce({ data: null, error: null } as never)
+    .mockResolvedValueOnce({ data: { expired: 1, quotes_expired: 0 }, error: null } as never);
+  expect((await (await GET(req(`Bearer ${"s".repeat(20)}`))).json()).negotiations).toEqual({ expired: 1, quotes_expired: 0 });
+  rpc.mockResolvedValueOnce({ data: 0, error: null } as never).mockResolvedValueOnce({ data: null, error: null } as never)
+    .mockResolvedValueOnce({ data: null, error: { message: "boom" } } as never);
+  const err = vi.spyOn(console, "error").mockImplementation(() => {});
+  const res = await GET(req(`Bearer ${"s".repeat(20)}`));
+  expect(res.status).toBe(200);
+  expect((await res.json()).negotiations).toBeNull();
   err.mockRestore();
 });

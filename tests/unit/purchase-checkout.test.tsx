@@ -75,7 +75,7 @@ const full = {
   id: "p1", name: "جلسة خارجية", brand: null, category: null, description: null, specs: [], videoUrl: null, basePrice: 500000, partnerPrice: 420000,
   priceType: "fixed", negotiable: false, minQty: 1, warranty: "سنتان", saleTerms: "شروط", returnPolicy: "سياسة", validUntil: null, images: [],
   variants: [], stock: null, offers: [], city: product.city, freeDelivery: false, freeInstallation: false, vatNote: "",
-  supplier: { tradeName: "مصنع الراحة", logoUrl: null, mainCity: null, about: null }, benefit: null, buyable: true, methods: ["bank_transfer"], raw: {},
+  supplier: { tradeName: "مصنع الراحة", logoUrl: null, mainCity: null, about: null }, benefit: null, buyable: true, methods: ["bank_transfer"], canNegotiate: false, negotiationId: null, raw: {},
 } as PartnerProduct;
 
 test("the product page shows «اشترِ المنتج» only when the product can be bought", () => {

@@ -2,6 +2,7 @@
 // the in-app bell, Web Push, email and (once a provider exists) SMS.
 
 import { STATUS_LABEL, type OrderStatus } from "@/lib/purchases/orders";
+import { NEGOTIATION_STATUS_LABEL, type NegotiationStatus } from "@/lib/negotiations/negotiations";
 
 export type NotificationText = { title: string; body: string; href: string | null };
 type Payload = Record<string, unknown>;
@@ -87,6 +88,16 @@ const TEMPLATES: Record<string, Template> = {
     const status = STATUS_LABEL[str(p.status) as OrderStatus];
     return { title: toOwner ? "تحديث على طلبك" : "تحديث على طلب شراء", body: `الطلب${ref(p)}${named(p)}${status ? `: ${status}` : " تغيّر"}.`,
       href: str(p.order_id) ? `${base}/${encodeURIComponent(str(p.order_id))}` : base };
+  },
+  negotiation_new: (p) => ({ title: `تفاوض جديد على${str(p.name) ? ` ${str(p.name)}` : " منتجك"}`,
+    body: `${str(p.owner_name) || "مالك شاليه"} أرسل عرض سعر${ref(p)}. ردّ عليه خلال 48 ساعة.`,
+    href: str(p.negotiation_id) ? `/supplier/negotiations/${encodeURIComponent(str(p.negotiation_id))}` : "/supplier/negotiations" }),
+  negotiation_update: (p) => {
+    const base = str(p.to) === "supplier" ? "/supplier/negotiations" : "/owner/partners/negotiations";
+    const status = NEGOTIATION_STATUS_LABEL[str(p.status) as NegotiationStatus];
+    return { title: `تحديث على التفاوض${str(p.reference) ? ` ${str(p.reference)}` : ""}`,
+      body: `التفاوض على${named(p) || " المنتج"}${status ? `: ${status}` : " تغيّر"}.`,
+      href: str(p.negotiation_id) ? `${base}/${encodeURIComponent(str(p.negotiation_id))}` : base };
   },
   payout_review: (p) => ({ title: "بيانات دفع للمراجعة", body: `أرسل${named(p) || " مورد"} بيانات دفع جديدة للمراجعة.`, href: "/admin/suppliers/payouts" }),
   payout_reviewed: (p) => str(p.decision) === "approve"

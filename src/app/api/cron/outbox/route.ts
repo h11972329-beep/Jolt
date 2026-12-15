@@ -27,6 +27,18 @@ async function runOrderTimeouts(): Promise<{ cancelled: number; completed: numbe
   }
 }
 
+// Expire negotiations with no reply in 48 h and binding quotes past their validity; never blocks sending.
+async function runNegotiationTimeouts(): Promise<{ expired: number; quotes_expired: number } | null> {
+  try {
+    const { data, error } = await createAdminSupabase().rpc("run_negotiation_timeouts");
+    if (error) throw new Error(error.message);
+    return data && typeof data === "object" ? (data as { expired: number; quotes_expired: number }) : null;
+  } catch (e) {
+    console.error("cron run_negotiation_timeouts", (e as Error).message);
+    return null;
+  }
+}
+
 // Scheduled sender for queued notifications (in-app push copies, email, SMS fallback).
 // The scheduler calls it with `Authorization: Bearer $CRON_SECRET`.
 export async function GET(request: NextRequest) {
@@ -39,7 +51,8 @@ export async function GET(request: NextRequest) {
   try {
     const swept = await sweepSubscriptions();
     const orders = await runOrderTimeouts();
-    return NextResponse.json({ ...(await processOutbox(100)), swept, orders });
+    const negotiations = await runNegotiationTimeouts();
+    return NextResponse.json({ ...(await processOutbox(100)), swept, orders, negotiations });
   } catch (e) {
     console.error("cron outbox", (e as Error).message);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });

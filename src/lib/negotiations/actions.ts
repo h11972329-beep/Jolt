@@ -6,7 +6,8 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { purchaseErrorMessage } from "@/lib/purchases/errors";
 import { purchaseOptions } from "@/lib/purchases/checkout.server";
 import { ownerOfferSchema, supplierOfferSchema } from "./negotiations";
-import { loadNegotiation, quoteCheckout, type QuoteTermsResult } from "./negotiations.server";
+import { loadNegotiation, quoteCheckout } from "./negotiations.server";
+import type { QuoteTermsResult } from "./negotiations";
 
 export type NegotiationActionResult = { ok: boolean; message?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

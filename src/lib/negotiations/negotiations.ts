@@ -32,6 +32,13 @@ export type NegotiationView = Omit<NegotiationRow, "role" | "unitPrice"> & {
   base: { deliveryFee: number | null; installationFee: number | null; leadMin: number | null; leadMax: number | null };
 };
 
+export type NegotiationFilter = "all" | "my_turn" | "their_turn" | "ended";
+export type QuoteTerms = {
+  total: number; depositPct: number | null; depositAmount: number | null; dueOnDelivery: number; methods: string[];
+  etaFrom: string; etaTo: string; validUntil: string;
+};
+export type QuoteTermsResult = { ok: true; terms: QuoteTerms } | { ok: false; message: string };
+
 type Raw = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 const n = (v: unknown) => Number(v ?? 0);

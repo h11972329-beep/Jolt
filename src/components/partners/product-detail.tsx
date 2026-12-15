@@ -76,6 +76,11 @@ export function ProductDetail({ product: p, city }: { product: PartnerProduct; c
             {p.buyable && p.city && (
               <Link href={`/owner/partners/${p.id}/buy?city=${city}`} className={buttonVariants({ size: "lg" })}>اشترِ المنتج</Link>
             )}
+            {p.negotiationId ? (
+              <Link href={`/owner/partners/negotiations/${p.negotiationId}`} className={buttonVariants({ size: "lg", variant: "outline" })}>متابعة التفاوض</Link>
+            ) : p.canNegotiate && p.city && (
+              <Link href={`/owner/partners/${p.id}/negotiate?city=${city}`} className={buttonVariants({ size: "lg", variant: "outline" })}>تفاوض على السعر</Link>
+            )}
             <Link href={`/owner/partners/${p.id}/ask?city=${city}`} className={buttonVariants({ size: "lg", variant: p.buyable && p.city ? "outline" : "primary" })}>استفسر عن المنتج</Link>
           </div>
         </div>

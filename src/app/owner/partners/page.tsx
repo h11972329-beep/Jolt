@@ -41,6 +41,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/owner/partners/orders" className={buttonVariants({ variant: "outline" })}>طلباتي</Link>
+          <Link href="/owner/partners/negotiations" className={buttonVariants({ variant: "outline" })}>مفاوضاتي</Link>
           <Link href="/owner/partners/inquiries" className={buttonVariants({ variant: "outline" })}>استفساراتي</Link>
         </div>
       </div>

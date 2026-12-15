@@ -2,14 +2,9 @@ import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { supplierMediaUrl } from "@/lib/supplier/data.server";
 import { purchaseErrorMessage } from "@/lib/purchases/errors";
-import { toNegotiationRow, toNegotiationView, type NegotiationRow, type NegotiationView } from "./negotiations";
-
-export type NegotiationFilter = "all" | "my_turn" | "their_turn" | "ended";
-export type QuoteTerms = {
-  total: number; depositPct: number | null; depositAmount: number | null; dueOnDelivery: number; methods: string[];
-  etaFrom: string; etaTo: string; validUntil: string;
-};
-export type QuoteTermsResult = { ok: true; terms: QuoteTerms } | { ok: false; message: string };
+import {
+  toNegotiationRow, toNegotiationView, type NegotiationFilter, type NegotiationRow, type NegotiationView, type QuoteTermsResult,
+} from "./negotiations";
 
 /** The caller's negotiations: the owner's own, or the supplier's received ones. */
 export async function listMyNegotiations(filter: NegotiationFilter = "all", q: string | null = null): Promise<NegotiationRow[]> {

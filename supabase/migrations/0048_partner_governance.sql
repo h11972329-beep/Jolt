@@ -113,6 +113,19 @@ begin
   perform public.supplier_confirm_order_core(p_order, p);
 end $$;
 
+-- Unhiding puts a product back live, so it is gated like publishing.
+alter function public.set_product_visibility(uuid, boolean) rename to set_product_visibility_core;
+create or replace function public.set_product_visibility(p_product uuid, p_hidden boolean) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  r public.supplier_products := public.my_product(p_product);
+begin
+  if not p_hidden and not public.agreement_ok(r.supplier_id) then
+    raise exception 'AGREEMENT_REQUIRED' using errcode = '23514';
+  end if;
+  perform public.set_product_visibility_core(p_product, p_hidden);
+end $$;
+
 -- 2. Commission, recorded only. Kept out of supplier_orders so no order read can show it.
 create table public.partner_commission_settings (
   id boolean primary key default true check (id),
@@ -155,6 +168,19 @@ end $$;
 create trigger supplier_orders_commission after insert on public.supplier_orders
   for each row execute function public.commission_record();
 
+-- When the supplier's confirmation changes the items, the recorded base and amount follow at the recorded rate.
+create or replace function public.commission_follow() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.supplier_order_commissions c set base = greatest(new.items_total - new.discount_total, 0),
+    amount = round(greatest(new.items_total - new.discount_total, 0) * c.pct / 100)
+  where c.order_id = new.id;
+  return new;
+end $$;
+create trigger supplier_orders_commission_follow after update of items_total, discount_total on public.supplier_orders
+  for each row when (old.items_total is distinct from new.items_total or old.discount_total is distinct from new.discount_total)
+  execute function public.commission_follow();
+
 create or replace function public.admin_save_commission(p_enabled boolean, p_pct numeric, p_overrides jsonb) returns void
 language plpgsql volatile security definer set search_path = public as $$
 begin
@@ -170,9 +196,11 @@ begin
     raise exception 'COMMISSION_INVALID' using errcode = '23514';
   end if;
   update public.partner_commission_settings set enabled = coalesce(p_enabled, false), pct = p_pct, updated_by = auth.uid(), updated_at = now();
-  delete from public.partner_commission_overrides;
+  -- Rates of switched-off categories are not on the form, so they are kept.
+  delete from public.partner_commission_overrides o using public.supplier_categories c where c.id = o.category_id and c.active;
   insert into public.partner_commission_overrides (category_id, pct)
-  select (r ->> 'category_id')::int, (r ->> 'pct')::numeric from jsonb_array_elements(coalesce(p_overrides, '[]')) r;
+  select (r ->> 'category_id')::int, (r ->> 'pct')::numeric from jsonb_array_elements(coalesce(p_overrides, '[]')) r
+  on conflict (category_id) do update set pct = excluded.pct;
 end $$;
 
 create or replace function public.admin_commission_state() returns jsonb
@@ -184,8 +212,10 @@ begin
   return (select jsonb_build_object('enabled', s.enabled, 'pct', s.pct, 'updated_at', s.updated_at,
     'overrides', coalesce((select jsonb_agg(jsonb_build_object('category_id', o.category_id, 'pct', o.pct) order by o.category_id)
                            from public.partner_commission_overrides o), '[]'),
-    'recorded_30d', (select coalesce(sum(amount), 0) from public.supplier_order_commissions where created_at > now() - interval '30 days'),
-    'orders_30d', (select count(*) from public.supplier_order_commissions where created_at > now() - interval '30 days'))
+    'recorded_30d', (select coalesce(sum(c.amount), 0) from public.supplier_order_commissions c join public.supplier_orders o on o.id = c.order_id
+                     where c.created_at > now() - interval '30 days' and o.status not in ('cancelled', 'returned')),
+    'orders_30d', (select count(*) from public.supplier_order_commissions c join public.supplier_orders o on o.id = c.order_id
+                   where c.created_at > now() - interval '30 days' and o.status not in ('cancelled', 'returned')))
   from public.partner_commission_settings s);
 end $$;
 
@@ -205,6 +235,30 @@ language sql stable security definer set search_path = public as $$
   left join public.supplier_installation_rates ir on ir.product_id = p.id and ir.city_id = a.city_id
   where p.id = p_product
 $$;
+
+-- A binding quote checks out only while its city is still served.
+create or replace function public.quote_for_owner(p_quote uuid, p_lock boolean) returns public.supplier_quotes
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  qt public.supplier_quotes;
+begin
+  if p_lock then
+    select * into qt from public.supplier_quotes where id = p_quote for update;
+  else
+    select * into qt from public.supplier_quotes where id = p_quote;
+  end if;
+  if not found or qt.owner_id is distinct from auth.uid() then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+  perform public.require_order_buyer(qt.product_id);
+  if qt.status <> 'active' or qt.valid_until <= now() then
+    raise exception 'QUOTE_EXPIRED' using errcode = '23514';
+  end if;
+  if not exists (select 1 from public.cities where id = qt.city_id and active) then
+    raise exception 'CITY_NOT_SERVED' using errcode = '23514';
+  end if;
+  return qt;
+end $$;
 
 create or replace function public.admin_save_city(p_id int, p_name_ar text, p_name_en text, p_region text, p_active boolean) returns int
 language plpgsql volatile security definer set search_path = public as $$
@@ -366,7 +420,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['public.admin_publish_agreement(text)', 'public.current_agreement()', 'public.accept_agreement(int)',
-    'public.agreement_ok(uuid)', 'public.admin_agreement_state()', 'public.publish_product(uuid)',
+    'public.admin_agreement_state()', 'public.publish_product(uuid)', 'public.set_product_visibility(uuid, boolean)',
     'public.supplier_confirm_order(uuid, jsonb)', 'public.admin_save_commission(boolean, numeric, jsonb)',
     'public.admin_commission_state()', 'public.admin_save_city(int, text, text, text, boolean)', 'public.admin_cities()',
     'public.admin_partner_counts()', 'public.admin_partner_list(text, text, uuid, int, text)', 'public.supplier_performance(uuid)'] loop
@@ -374,7 +428,8 @@ begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
   foreach f in array array['public.publish_product_core(uuid)', 'public.supplier_confirm_order_core(uuid, jsonb)',
-    'public.commission_record()', 'public.product_cities(uuid)'] loop
+    'public.set_product_visibility_core(uuid, boolean)', 'public.agreement_ok(uuid)', 'public.quote_for_owner(uuid, boolean)',
+    'public.commission_record()', 'public.commission_follow()', 'public.product_cities(uuid)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
 end $$;

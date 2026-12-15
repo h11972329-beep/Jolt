@@ -20,12 +20,13 @@ const rows = (user: string, fn: string, ...args: unknown[]) =>
   q(user, `select * from public.${fn}(${args.map((_, n) => `$${n + 1}`).join(", ")}) r`, args).then((r) => r.map((x) => x.r));
 const trialOwner = async () => { const o = await createUser(c, { role: "owner" }); await activeTrial(c, o); return o; };
 const BODY = "اتفاقية موردي Jolt: يلتزم المورد بصحة الأسعار والعروض المعلنة وبمواعيد التسليم المتفق عليها مع العميل.";
+const agreementOk = async (sid: string) => (await c.query("select public.agreement_ok($1) r", [sid])).rows[0].r as boolean;
 const prereviewOff = (on: boolean) => c.query("update public.feature_flags set enabled = $1 where key = 'supplier_product_prereview'", [!on]);
 
 test("without a published agreement suppliers work as before; once published they must accept it", async () => {
   const s = await payableSupplier(c);
   const product = await publishedProduct(c, s);
-  expect(await call(s.user, "agreement_ok", s.supplierId)).toBe(true);
+  expect(await agreementOk(s.supplierId)).toBe(true);
   expect(await call(s.user, "current_agreement")).toBeNull();
   const owner = await trialOwner();
   const a = await placeOrder(c, owner, product, s.cityId, { method: "cash_on_delivery" });
@@ -37,7 +38,7 @@ test("without a published agreement suppliers work as before; once published the
   expect(v).toBeGreaterThan(0);
   expect((await c.query("select count(*) n from public.notifications where user_id = $1 and type = 'agreement_published'", [s.user])).rows[0].n).not.toBe("0");
   expect(await call(s.user, "current_agreement")).toMatchObject({ version: v, body: BODY, accepted: false });
-  expect(await call(s.user, "agreement_ok", s.supplierId)).toBe(false);
+  expect(await agreementOk(s.supplierId)).toBe(false);
 
   const draft = await completeProduct(c, s);
   await prereviewOff(true);
@@ -60,7 +61,7 @@ test("without a published agreement suppliers work as before; once published the
   // A new version asks again.
   const v2 = await call(admin, "admin_publish_agreement", BODY + " (محدّثة)");
   expect(v2).toBeGreaterThan(v);
-  expect(await call(s.user, "agreement_ok", s.supplierId)).toBe(false);
+  expect(await agreementOk(s.supplierId)).toBe(false);
   expect(await call(admin, "admin_agreement_state")).toMatchObject({ current: { version: v2 }, accepted: 0 });
 });
 
@@ -181,4 +182,86 @@ test("governance functions are closed to anonymous callers", async () => {
     const g = await c.query("select has_table_privilege('anon', $1, 'select') a", [`public.${t}`]);
     expect(g.rows[0].a).toBe(false);
   }
+});
+
+// Final review fixes.
+test("a quote issued before its city was switched off cannot become an order", async () => {
+  const s = await payableSupplier(c);
+  const product = await publishedProduct(c, s);
+  const owner = await trialOwner();
+  const id = await startNegotiation(c, owner, product, s.cityId);
+  const quote = await call(s.user, "negotiation_accept", id);
+  const co = (await q(owner, "select public.quote_checkout($1, 'bank_transfer') q", [quote]))[0].q;
+  const name = (await c.query("select name_ar from public.cities where id = $1", [s.cityId])).rows[0].name_ar;
+  await call(admin, "admin_save_city", s.cityId, name, "Riyadh", null, false);
+  try {
+    await expectError(q(owner, "select public.quote_checkout($1, 'bank_transfer') q", [quote]), "CITY_NOT_SERVED");
+    await expectError(call(owner, "place_quote_order", { quote, method: "bank_transfer", address: "حي النرجس، شارع الأمير سلطان",
+      note: null, expected_total: co.total, expected_deposit: co.deposit_amount }), "CITY_NOT_SERVED");
+  } finally {
+    await call(admin, "admin_save_city", s.cityId, name, "Riyadh", null, true);
+  }
+});
+
+test("unhiding a product also needs the current agreement", async () => {
+  const s = await payableSupplier(c);
+  const product = await publishedProduct(c, s);
+  await call(s.user, "set_product_visibility", product, true);
+  await call(admin, "admin_publish_agreement", BODY);
+  await expectError(call(s.user, "set_product_visibility", product, false), "AGREEMENT_REQUIRED");
+  await call(s.user, "set_product_visibility", product, true).catch(() => undefined);
+  const v = (await call(s.user, "current_agreement")).version;
+  await call(s.user, "accept_agreement", v);
+  await call(s.user, "set_product_visibility", product, false);
+});
+
+test("recorded commission follows the order's items and leaves cancelled orders and inactive categories' rates alone", async () => {
+  const s = await payableSupplier(c);
+  const product = await publishedProduct(c, s);
+  const owner = await trialOwner();
+  const cat = (await c.query("select category_id from public.supplier_products where id = $1", [product])).rows[0].category_id;
+  const other = (await c.query("select id from public.supplier_categories where id <> $1 order by id limit 1", [cat])).rows[0].id;
+  await call(admin, "admin_save_commission", true, 10, JSON.stringify([{ category_id: other, pct: 3 }]));
+  await c.query("update public.supplier_categories set active = false where id = $1", [other]);
+  try {
+    await call(admin, "admin_save_commission", true, 10, "[]");
+    expect((await call(admin, "admin_commission_state")).overrides).toEqual([{ category_id: other, pct: 3 }]);
+  } finally {
+    await c.query("update public.supplier_categories set active = true where id = $1", [other]);
+  }
+  const a = await placeOrder(c, owner, product, s.cityId, { method: "cash_on_delivery" });
+  await call(s.user, "supplier_confirm_order", a.id, { unit_price: 300000 });
+  const items = (await c.query("select items_total, discount_total from public.supplier_orders where id = $1", [a.id])).rows[0];
+  const rec = (await c.query("select base, amount from public.supplier_order_commissions where order_id = $1", [a.id])).rows[0];
+  expect(Number(rec.base)).toBe(Number(items.items_total) - Number(items.discount_total));
+  expect(Number(rec.amount)).toBe(Math.round(Number(rec.base) / 10));
+  const before = await call(admin, "admin_commission_state");
+  await call(owner, "cancel_order", a.id, "cancelled", "غيرت رأيي");
+  const after = await call(admin, "admin_commission_state");
+  expect(Number(after.recorded_30d)).toBe(Number(before.recorded_30d) - Number(rec.amount));
+});
+
+test("reviews of a supplier are for its members and admins only, and acceptance state is internal", async () => {
+  const s = await payableSupplier(c);
+  const other = await payableSupplier(c);
+  await expectError(rows(other.user, "supplier_reviews_for", s.supplierId), "NOT_FOUND");
+  expect(await rows(s.user, "supplier_reviews_for", s.supplierId)).toEqual([]);
+  expect(await rows(admin, "supplier_reviews_for", s.supplierId)).toEqual([]);
+  const g = await c.query("select has_function_privilege('authenticated', 'public.agreement_ok(uuid)', 'execute') a");
+  expect(g.rows[0].a).toBe(false);
+});
+
+test("a party's message is announced as a message, and admins hear of it", async () => {
+  const s = await payableSupplier(c);
+  const product = await publishedProduct(c, s);
+  const owner = await trialOwner();
+  const { id: order } = await placeOrder(c, owner, product, s.cityId);
+  const k = await call(owner, "open_complaint", order, "damaged", "وصلت قطعة مكسورة من الجلسة");
+  await call(admin, "admin_complaint_status", k, "in_review", null);
+  await c.query("delete from public.notifications where type = 'complaint_update'");
+  await call(s.user, "complaint_message", k, "سنرسل بديلاً");
+  const r = await c.query("select user_id, payload from public.notifications where type = 'complaint_update' and channel = 'in_app'");
+  const toOwner = r.rows.find((x) => x.user_id === owner);
+  expect(toOwner.payload).toMatchObject({ event: "message", to: "owner" });
+  expect(r.rows.some((x) => x.user_id === admin && x.payload.to === "admin")).toBe(true);
 });

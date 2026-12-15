@@ -81,7 +81,7 @@ test("reviews: once per completed order by its owner; the average shows from thr
   await expectError(call(s.user, "admin_hide_review", ids[1], true, "إساءة"), "ADMIN_ONLY");
   await call(admin, "admin_hide_review", ids[1], true, "تقييم غير مرتبط بالطلب");
   expect(await call(owner, "supplier_rating", s.supplierId)).toMatchObject({ count: 2, avg: null });
-  const list = await q(owner, "select public.supplier_reviews_for($1) r", [s.supplierId]);
+  const list = await q(s.user, "select public.supplier_reviews_for($1) r", [s.supplierId]);
   expect(list.length).toBe(2);
 });
 

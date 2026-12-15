@@ -23,6 +23,7 @@ export default async function AdminPartnerNegotiation({ params }: { params: Prom
         <Badge tone={NEGOTIATION_STATUS_TONE[n.status]}>{NEGOTIATION_STATUS_LABEL[n.status]}</Badge>
         {n.supplierName} · {n.ownerName} · {n.city} · الكمية {n.quantity}
       </p>
+      {n.inquiryId && <Link href={`/admin/partners/inquiries/${n.inquiryId}`} className="me-4 text-sm font-semibold text-jolt">المحادثة ←</Link>}
       {n.orderId && <Link href={`/admin/partners/orders/${n.orderId}`} className="text-sm font-semibold text-jolt">الطلب الناتج ←</Link>}
       <section className="rounded-card border border-line bg-white p-4">
         <OfferTimeline offers={n.offers} role="admin" />

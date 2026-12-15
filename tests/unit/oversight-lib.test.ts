@@ -55,6 +55,8 @@ test("notifications link each party to its own complaint page", () => {
   expect(notificationText("complaint_new", { ...p, to: "admin" }).href).toBe("/admin/partners/complaints/k1");
   expect(notificationText("complaint_new", { ...p, to: "supplier" }).title).toContain("JC1000001");
   expect(notificationText("complaint_update", { ...p, status: "resolved", to: "owner" }).body).toContain("تم الحل");
+  expect(notificationText("complaint_update", { ...p, status: "in_review", event: "message", to: "owner" }).body).toContain("رسالة جديدة");
+  expect(notificationText("complaint_update", { ...p, status: "in_review", event: "message", to: "owner" }).body).not.toContain("قيد المراجعة");
   expect(notificationText("review_new", { order_id: "o1", stars: 4, name: "جلسة" })).toMatchObject({ href: "/supplier/orders/o1" });
   expect(notificationText("review_new", { order_id: "o1", stars: 4 }).body).toContain("4");
   expect(notificationText("agreement_published", { version: 2 }).href).toBe("/supplier/agreement");

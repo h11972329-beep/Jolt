@@ -51,7 +51,7 @@ begin
 end $$;
 
 -- Tells the parties (and, for a new complaint, the admins) what changed; never the actor themselves.
-create or replace function public.complaint_notify(p_id uuid, p_type text, p_actor text) returns void
+create or replace function public.complaint_notify(p_id uuid, p_type text, p_actor text, p_event text default 'status') returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare
   k public.order_complaints;
@@ -61,14 +61,14 @@ begin
   select * into k from public.order_complaints where id = p_id;
   select * into o from public.supplier_orders where id = k.order_id;
   payload := jsonb_build_object('complaint_id', k.id, 'reference', k.reference, 'status', k.status, 'order_reference', o.reference,
-    'name', o.product_name);
+    'name', o.product_name, 'event', p_event);
   if p_actor <> 'owner' then
     perform public.notify_user(o.owner_id, p_type, payload || jsonb_build_object('to', 'owner'));
   end if;
   if p_actor <> 'supplier' then
     perform public.notify_supplier(o.supplier_id, p_type, payload || jsonb_build_object('to', 'supplier'));
   end if;
-  if p_type = 'complaint_new' then
+  if p_type = 'complaint_new' or p_actor <> 'admin' then
     perform public.notify_admins(p_type, payload || jsonb_build_object('to', 'admin'));
   end if;
 end $$;
@@ -121,7 +121,7 @@ begin
   end if;
   insert into public.complaint_messages (complaint_id, author_id, side, body) values (k.id, auth.uid(), my_side, body);
   update public.order_complaints set updated_at = now() where id = k.id;
-  perform public.complaint_notify(k.id, 'complaint_update', my_side);
+  perform public.complaint_notify(k.id, 'complaint_update', my_side, 'message');
 end $$;
 
 create or replace function public.admin_complaint_status(p_id uuid, p_status text, p_note text) returns void
@@ -292,14 +292,17 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.supplier_reviews_for(p_supplier uuid) returns setof jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', r.id, 'stars', r.stars, 'comment', r.comment, 'reply', r.reply, 'created_at', r.created_at,
-    'product_name', o.product_name, 'hidden', r.hidden)
-  from public.supplier_reviews r join public.supplier_orders o on o.id = r.order_id
-  where r.supplier_id = p_supplier and (not r.hidden or public.is_admin())
-    and (not r.hidden or p_supplier is not null)
-  order by r.created_at desc limit 100
-$$;
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_supplier is null or not (public.is_admin() or public.is_supplier_member(p_supplier)) then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+  return query select jsonb_build_object('id', r.id, 'stars', r.stars, 'comment', r.comment, 'reply', r.reply, 'created_at', r.created_at,
+      'product_name', o.product_name, 'hidden', r.hidden)
+    from public.supplier_reviews r join public.supplier_orders o on o.id = r.order_id
+    where r.supplier_id = p_supplier and (not r.hidden or public.is_admin())
+    order by r.created_at desc limit 100;
+end $$;
 
 create or replace function public.order_review(p_order uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -412,7 +415,7 @@ begin
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
-  foreach f in array array['public.complaint_party(uuid)', 'public.complaint_notify(uuid, text, text)',
+  foreach f in array array['public.complaint_party(uuid)', 'public.complaint_notify(uuid, text, text, text)',
     'public.complaint_json(public.order_complaints)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;

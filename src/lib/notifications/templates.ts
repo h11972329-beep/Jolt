@@ -109,7 +109,8 @@ const TEMPLATES: Record<string, Template> = {
   complaint_update: (p) => {
     const status = COMPLAINT_STATUS_LABEL[str(p.status) as ComplaintStatus];
     return { title: `تحديث على الشكوى${str(p.reference) ? ` ${str(p.reference)}` : ""}`,
-      body: `الشكوى على الطلب${str(p.order_reference) ? ` ${str(p.order_reference)}` : ""}${status ? `: ${status}` : " فيها رسالة جديدة"}.`, href: complaintHref(p) };
+      body: `الشكوى على الطلب${str(p.order_reference) ? ` ${str(p.order_reference)}` : ""}${str(p.event) === "message" || !status ? " فيها رسالة جديدة" : `: ${status}`}.`,
+      href: complaintHref(p) };
   },
   review_new: (p) => ({ title: "تقييم جديد", body: `قيّم مالك شاليه طلب${named(p) || "اً"}${str(p.stars) ? ` بـ ${str(p.stars)} من 5` : ""}.`,
     href: str(p.order_id) ? `/supplier/orders/${encodeURIComponent(str(p.order_id))}` : "/supplier/orders" }),

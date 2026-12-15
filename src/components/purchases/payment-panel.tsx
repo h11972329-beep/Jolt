@@ -90,7 +90,7 @@ export function PaymentPanel({ view: v, actions }: { view: OrderView; actions: A
           )}
           <p className="text-xs text-muted">تدفع إلى {v.supplierName} مباشرة؛ Jolt لا تستلم أي مبالغ. اكتب رقم الطلب {v.reference} في وصف التحويل.</p>
           {v.paymentState === "proof_sent" && <p role="status" className="rounded-control bg-warning-50 p-2 text-sm">أبلغت المورد بالدفع، بانتظار تأكيده.</p>}
-          <ReportForm view={v} action={actions.report} required={a.receiptRequired && v.paymentState === "unpaid"} />
+          <ReportForm view={v} action={actions.report} required={a.receiptRequired} />
         </div>
       )}
       {a.waitingPayment && (

@@ -63,6 +63,7 @@ export function CheckoutForm({ product, initial, quote: first, getQuote, action 
       <input type="hidden" name="delivery" value={sel.delivery ? "on" : ""} />
       <input type="hidden" name="installation" value={sel.installation ? "on" : ""} />
       <input type="hidden" name="expected_total" value={quote.total} />
+      <input type="hidden" name="expected_deposit" value={quote.depositAmount ?? ""} />
       <div className="space-y-5">
         {product.variants.length > 0 && (
           <div>

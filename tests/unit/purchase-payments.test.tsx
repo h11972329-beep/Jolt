@@ -86,3 +86,7 @@ test("payout notifications", () => {
   expect(returned.title).toBe("أُعيدت بيانات الدفع");
   expect(returned.body).toContain("الآيبان لا يطابق");
 });
+
+test("minors: too many receipts has an Arabic message", () => {
+  expect(purchaseErrorMessage("TOO_MANY_FILES")).toBe("أرفقت 5 إيصالات لهذا الطلب، وهو الحد الأقصى");
+});

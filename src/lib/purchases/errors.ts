@@ -1,4 +1,4 @@
-// Arabic for the message codes the purchase RPCs (0043–0044) raise to owners, suppliers and admins.
+// Arabic for the message codes the purchase RPCs (0043–0045) raise to owners, suppliers and admins.
 const MESSAGES: Record<string, string> = {
   METHOD_REQUIRED: "فعّل طريقة دفع واحدة على الأقل",
   DEPOSIT_PCT: "نسبة العربون بين 10% و90%",
@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   FILE_MISSING: "تعذّر رفع الإيصال، حاول مرة أخرى",
   PAYMENT_PENDING: "لا يمكن إكمال الطلب قبل تأكيد المورد استلام كامل المبلغ",
   REASON_REQUIRED: "اكتب السبب (3–300 حرف)",
+  TOO_MANY_FILES: "أرفقت 5 إيصالات لهذا الطلب، وهو الحد الأقصى",
   INQUIRY_LOCKED: "انتهت مدة المحادثة لهذا الطلب",
 };
 export const PURCHASE_FALLBACK = "تعذّر تنفيذ الطلب، حاول مرة أخرى";

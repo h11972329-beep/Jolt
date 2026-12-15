@@ -79,7 +79,10 @@ export function ownerActions(v: OrderView) {
   return {
     acceptChanges: owner && v.status === "awaiting_supplier" && v.needsOwnerApproval,
     pay: owner && v.status === "awaiting_payment" && (v.paymentState === "unpaid" || v.paymentState === "proof_sent"),
-    receiptRequired: v.paymentMethod === "bank_transfer",
+    // A transfer needs its receipt (a deposit without the supplier's payment link is a transfer), and so does any
+    // report after the first.
+    receiptRequired: v.paymentMethod === "bank_transfer" || v.paymentState === "proof_sent"
+      || (v.paymentMethod === "deposit" && !v.payout.paymentLink),
     cancel: owner && (v.status === "awaiting_supplier" || v.status === "awaiting_payment") && !money(v),
     confirmReceipt: owner && v.status === "delivered" && v.paymentState === "paid",
     waitingPayment: owner && v.status === "delivered" && v.paymentState !== "paid",

@@ -286,7 +286,7 @@ export async function placeOrder(c: pg.Client, owner: string, product: string, c
     const quote = (await c.query("select public.quote_order($1, $2, $3, $4, $5, $6, $7) q",
       [product, i.variant, city, i.quantity, i.delivery, i.installation, i.method])).rows[0].q;
     const id = (await c.query("select public.place_order($1) id", [{ product, variant: i.variant, city, quantity: i.quantity,
-      delivery: i.delivery, installation: i.installation, method: i.method, address: i.address, note: i.note, expected_total: quote.total }])).rows[0].id as string;
+      delivery: i.delivery, installation: i.installation, method: i.method, address: i.address, note: i.note, expected_total: quote.total, expected_deposit: quote.deposit_amount }])).rows[0].id as string;
     return { id, quote };
   });
 }

@@ -33,6 +33,7 @@ export async function placeOrder(_prev: PlaceState, fd: FormData): Promise<Place
   const { data, error } = await sb.rpc("place_order", { p: {
     product: a.product, variant: a.variant, city: a.city, quantity: a.quantity, delivery: a.delivery, installation: a.installation,
     method: a.method, address: get("address"), note: get("note"), expected_total: expected,
+    expected_deposit: get("expected_deposit") === "" ? null : Number(get("expected_deposit")),
   } });
   if (error) {
     const message = purchaseErrorMessage(error.message);

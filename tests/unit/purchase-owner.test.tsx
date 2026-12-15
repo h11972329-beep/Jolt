@@ -129,3 +129,9 @@ test("the order page embeds the conversation under its own heading", async () =>
   expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   expect(screen.getByText(/طلب شراء JP1000001/)).toBeInTheDocument();
 });
+
+test("minors: a receipt is required for a transfer deposit and for any report after the first", () => {
+  expect(ownerActions(v({ payment_method: "deposit", payout: { ...raw.payout, payment_link: null } })).receiptRequired).toBe(true);
+  expect(ownerActions(v({ payment_method: "deposit", payout: { ...raw.payout, payment_link: "https://pay.example.com/x" } })).receiptRequired).toBe(false);
+  expect(ownerActions(v({ payment_method: "payment_link", payment_state: "proof_sent" })).receiptRequired).toBe(true);
+});

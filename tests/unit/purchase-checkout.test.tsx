@@ -85,3 +85,11 @@ test("the product page shows «اشترِ المنتج» only when the product c
   rerender(<ProductDetail product={{ ...full, buyable: false }} city={7} />);
   expect(screen.queryByRole("link", { name: "اشترِ المنتج" })).toBeNull();
 });
+
+test("minors: the form submits the deposit the owner saw", async () => {
+  const fresh = { ...quote, total: 999900, depositAmount: 299970 };
+  const getQuote = vi.fn(async () => ({ ok: true as const, quote: fresh }));
+  render(<CheckoutForm product={product} initial={initial} quote={quote} getQuote={getQuote} action={vi.fn(async () => ({ ok: false }))} />);
+  await act(async () => { fireEvent.change(screen.getByLabelText(/^الكمية/), { target: { value: "5" } }); });
+  await waitFor(() => expect(document.querySelector<HTMLInputElement>('input[name="expected_deposit"]')!.value).toBe("299970"));
+});

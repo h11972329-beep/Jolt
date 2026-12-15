@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { adminErrorMessage } from "@/lib/admin/errors";
 import { incompleteMessage } from "@/lib/supplier/errors";
+import { purchaseErrorMessage } from "@/lib/purchases/errors";
 import type { ActionState } from "@/components/admin/action-dialog";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,4 +78,17 @@ export async function saveCategory(_prev: ActionState, form: FormData): Promise<
   if (error) return failed(error);
   revalidatePath("/admin/suppliers/categories");
   return done(id === null ? "تمت إضافة القسم" : "تم حفظ القسم");
+}
+
+const PAYOUT_DONE: Record<string, string> = { approve: "اعتُمدت بيانات الدفع", return: "أُعيدت البيانات للمورد" };
+export async function reviewPayout(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const id = String(form.get("id") ?? ""), decision = String(form.get("decision") ?? "");
+  if (!UUID.test(id) || !(decision in PAYOUT_DONE)) return bad();
+  const sb = await createServerSupabase();
+  const { error } = await sb.rpc("admin_review_payout", { p_supplier: id, p_decision: decision, p_note: note(form) });
+  if (error) return { ok: false, message: purchaseErrorMessage(error.message ?? ""), at: Date.now() };
+  revalidatePath("/admin/suppliers/payouts");
+  revalidatePath("/admin");
+  return done(PAYOUT_DONE[decision]);
 }

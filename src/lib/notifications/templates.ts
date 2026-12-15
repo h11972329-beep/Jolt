@@ -77,6 +77,10 @@ const TEMPLATES: Record<string, Template> = {
   product_approved: (p) => ({ title: "تم نشر منتجك", body: `اعتمد فريق Jolt المنتج${named(p)} وأصبح منشوراً.`, href: productHref(p) }),
   product_rejected: (p) => ({ title: "منتجك يحتاج تعديلات", body: `لم يُعتمد المنتج${named(p)}.${extra("الملاحظة", p.note)}`, href: productHref(p) }),
   product_suspended: (p) => ({ title: "تم إيقاف منتجك", body: `أوقف فريق Jolt المنتج${named(p)}.${extra("السبب", p.note)}`, href: productHref(p) }),
+  payout_review: (p) => ({ title: "بيانات دفع للمراجعة", body: `أرسل${named(p) || " مورد"} بيانات دفع جديدة للمراجعة.`, href: "/admin/suppliers/payouts" }),
+  payout_reviewed: (p) => str(p.decision) === "approve"
+    ? { title: "اعتُمدت بيانات الدفع", body: "اعتمدت Jolt بيانات الدفع، وتظهر للعملاء في الطلبات الجديدة.", href: "/supplier/settings#payments" }
+    : { title: "أُعيدت بيانات الدفع", body: `أعادت Jolt بيانات الدفع للتعديل.${extra("السبب", p.note)}`, href: "/supplier/settings#payments" },
   inquiry_new: (p) => ({ title: "استفسار جديد عن منتجك", body: `${str(p.owner_name) || "مالك شاليه"} يستفسر عن${named(p)}.`,
     href: str(p.inquiry_id) ? `/supplier/inbox/${encodeURIComponent(str(p.inquiry_id))}` : "/supplier/inbox" }),
   inquiry_message: (p) => {

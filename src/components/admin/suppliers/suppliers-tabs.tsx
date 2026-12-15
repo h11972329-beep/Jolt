@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 
-/** The suppliers section's own pages: stores, product review, categories. */
-export function SuppliersTabs({ current }: { current: "stores" | "products" | "categories" }) {
+/** The suppliers section's own pages: stores, product review, payout review, categories. */
+export function SuppliersTabs({ current }: { current: "stores" | "products" | "payouts" | "categories" }) {
   const tabs = [
     { key: "stores", label: "المتاجر", href: "/admin/suppliers" },
     { key: "products", label: "مراجعة المنتجات", href: "/admin/suppliers/products" },
+    { key: "payouts", label: "بيانات الدفع للمراجعة", href: "/admin/suppliers/payouts" },
     { key: "categories", label: "الأقسام", href: "/admin/suppliers/categories" },
   ] as const;
   return (

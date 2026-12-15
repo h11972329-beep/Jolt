@@ -13,6 +13,14 @@ export const PAYMENT_METHOD_HINT: Record<PaymentMethod, string> = {
   deposit: "يدفع العميل نسبة مقدماً بالتحويل أو الرابط، والباقي عند الاستلام.",
 };
 
+/** The same methods as the owner reads them at checkout. */
+export const PAYMENT_METHOD_OWNER_HINT: Record<PaymentMethod, string> = {
+  bank_transfer: "تحوّل إلى حساب المورد بعد تأكيد الطلب وترفع الإيصال.",
+  payment_link: "تدفع عبر رابط الدفع الخاص بالمورد بعد تأكيد الطلب.",
+  cash_on_delivery: "تدفع عند الاستلام بعد موافقة المورد على الطلب.",
+  deposit: "تدفع نسبة مقدماً للمورد، والباقي عند الاستلام.",
+};
+
 export type PayoutDetails = { iban: string | null; beneficiary: string | null; bankName: string | null; paymentLink: string | null };
 export type PayoutStatus = "none" | "pending" | "returned";
 

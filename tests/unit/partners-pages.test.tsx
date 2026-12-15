@@ -42,7 +42,7 @@ const product: PartnerProduct = {
   freeDelivery: false, freeInstallation: false, vatNote: "الأسعار شاملة ضريبة القيمة المضافة",
   supplier: { tradeName: "مصنع الراحة", logoUrl: null, mainCity: "الرياض", about: "مصنع أثاث" },
   benefit: { badge: true, saving_amount: 80000, saving_pct: 16, up_to: false, labels: [], quantity: null, blocked: false, expired: false },
-  raw: {},
+  buyable: false, methods: [], raw: {},
 };
 
 test("the product page offers only «استفسر عن المنتج» and never presents the price as final", () => {

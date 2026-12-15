@@ -72,7 +72,12 @@ export function ProductDetail({ product: p, city }: { product: PartnerProduct; c
             ) : <><dt className="text-muted">التوصيل</dt><dd>المورد لا يخدم هذه المدينة</dd></>}
             <dt className="text-muted">الضمان</dt><dd>{p.warranty ?? "—"}</dd>
           </dl>
-          <Link href={`/owner/partners/${p.id}/ask?city=${city}`} className={buttonVariants({ size: "lg" })}>استفسر عن المنتج</Link>
+          <div className="flex flex-wrap gap-2">
+            {p.buyable && p.city && (
+              <Link href={`/owner/partners/${p.id}/buy?city=${city}`} className={buttonVariants({ size: "lg" })}>اشترِ المنتج</Link>
+            )}
+            <Link href={`/owner/partners/${p.id}/ask?city=${city}`} className={buttonVariants({ size: "lg", variant: p.buyable && p.city ? "outline" : "primary" })}>استفسر عن المنتج</Link>
+          </div>
         </div>
       </div>
       {p.description && <section><h2 className="mb-2 font-semibold text-ink">الوصف</h2><p className="whitespace-pre-line text-sm leading-7">{p.description}</p></section>}

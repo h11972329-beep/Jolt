@@ -1,4 +1,5 @@
 import "server-only";
+import { purchaseOptions } from "@/lib/purchases/checkout.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { supplierMediaUrl } from "@/lib/supplier/data.server";
 import { toCard, toPartnerProduct, type CatalogueCard, type PartnerProduct } from "./catalogue";
@@ -26,9 +27,11 @@ export async function loadCatalogue(f: CatalogueFilter): Promise<{ cards: Catalo
 /** One visible product for the chosen city, or null when it is not (or no longer) visible to owners. */
 export async function loadPartnerProduct(id: string, city: number): Promise<PartnerProduct | null> {
   const sb = await createServerSupabase();
-  const { data, error } = await sb.rpc("partner_product", { p_product: id, p_city: city });
+  const [{ data, error }, options] = await Promise.all([
+    sb.rpc("partner_product", { p_product: id, p_city: city }), purchaseOptions(id, city),
+  ]);
   if (error || !data) return null;
-  return toPartnerProduct(data, city, supplierMediaUrl);
+  return { ...toPartnerProduct(data, city, supplierMediaUrl), ...options };
 }
 
 export async function recordView(id: string): Promise<void> {

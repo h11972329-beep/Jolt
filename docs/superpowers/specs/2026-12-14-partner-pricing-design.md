@@ -567,3 +567,119 @@ link** (the owner's answer to the one question asked): Jolt never collects, hold
 ### Left to the builder
 
 - Copy of empty states and buttons, the layout of the summary and timeline.
+
+---
+
+## Phase 4 — negotiation («تفاوض على السعر»)
+
+Requested on 2026-12-15 («ابدأ في المرحلتين 4,5»). Builds on phases 2–3; touches nothing in stays, bookings or guest
+services. A negotiation never takes payment: money moves only on the phase-3 order it may end in.
+
+### Where it starts
+
+- Button «تفاوض على السعر» on the product page, beside «استفسر» and «اشترِ», for owners with access when the product
+  is visible, the chosen city is served and the supplier offers at least one usable payment method. **Any price type
+  (my call):** a `negotiable` product can only be bought this way; a fixed or «يبدأ من» product can also be
+  negotiated, and the supplier may decline.
+- **One open negotiation per owner per product.** Asking again opens the one in progress.
+
+### Offers and counter-offers
+
+- The owner opens with: variant (if any), quantity (≥ the minimum), delivery and installation choices for the city,
+  a proposed unit price (halalas > 0) and an optional note (≤ 500).
+- Turns alternate. On their turn a side can **accept** the last offer, **decline** (with a reason, ending the
+  negotiation) or **counter**. The owner can counter the unit price and quantity; the supplier can counter the unit
+  price, quantity, delivery fee, installation fee, delivery days (from–to, 0–120) and the quote's validity (1–30
+  days, default 3). A side can withdraw (end) the negotiation at any time while it is open.
+- Every offer is kept with its time, side, amounts and note (`negotiation_offers`); nothing is edited or deleted.
+- At most 20 offers per negotiation. An offer not answered within 72 hours ends the negotiation as `expired` (daily
+  job, as for orders).
+- States: `open`, `agreed`, `declined`, `withdrawn`, `expired`, `ordered`, `quote_expired`.
+- Each offer posts a line in the owner–supplier conversation of that product (phase 2), so the two can talk around
+  the numbers; the negotiation page shows the offers and the conversation together.
+
+### The binding quote (`supplier_quotes`)
+
+- Acceptance creates one quote: product, variant, city, quantity, delivery and installation, agreed unit price and
+  fees, VAT (the phase-3 rule, decided at agreement time), total, delivery days, warranty and terms copied from the
+  product, and `valid_until` = agreement time + the validity of the accepted offer (3 days when the owner's offer was
+  accepted). **The database computes every amount**; the browser only shows it.
+- The quote is binding for both: its price cannot change. It shows «عرض سعر نهائي ملزم — صالح حتى …».
+- **«تأكيد الشراء»** (owner, before `valid_until`): choose a payment method the supplier offers now, the address and
+  a note. It creates a phase-3 order at the quote's amounts (the deposit from the supplier's current percentage,
+  shown before confirming and compared like the total). The order is confirmed at once unless known stock is short,
+  in which case it waits for the supplier as in phase 3. Delivery dates run from the order day with the quote's
+  delivery days. The quote becomes `ordered`; one order per quote.
+- A quote not used by `valid_until` becomes `quote_expired`. The owner may start a new negotiation.
+
+### Screens and notifications
+
+- Owner: «مفاوضاتي» `/owner/partners/negotiations` (list with whose turn it is) and
+  `/owner/partners/negotiations/[id]` (offers timeline, accept / counter / decline / withdraw, the quote and
+  «تأكيد الشراء», the conversation). A link sits beside «طلباتي» on the partners page.
+- Supplier: the «التفاوض» tab in «مركز العملاء والطلبات» `/supplier/negotiations` (filters: my turn, waiting for the
+  owner, ended) and `/supplier/negotiations/[id]`. The supplier home gains «مفاوضات بانتظار ردّك».
+- Notifications (in-app and email): `negotiation_new` to the supplier; `negotiation_update` to the other side on each
+  offer, acceptance, decline, withdrawal or expiry.
+
+### Security rules (enforced in Postgres, tested)
+
+- Read by the owner, the supplier's members and admins; written only through RPCs that check the side and the turn.
+- An owner cannot set fees, validity or the supplier's answer; a supplier cannot open a negotiation or act on another
+  supplier's. Rate limit: 10 new negotiations per owner per hour.
+
+---
+
+## Phase 5 — admin oversight
+
+Requested on 2026-12-15 with phase 4. Admin pages only for admins; owner and supplier actions only through RPCs.
+
+### Monitoring («مراقبة أسعار الشركاء») `/admin/partners`
+
+- Tabs: inquiries, negotiations, orders; each filtered by state, supplier and city, searchable by reference, product
+  or name, newest first, opening a read-only page with the full history and conversation.
+- Counters at the top: open orders, orders waiting over 48 hours, open negotiations, open complaints, offers reported.
+
+### Complaints and disputes («الشكاوى والنزاعات»)
+
+- The owner or the supplier opens a complaint on an order they are party to, after it was placed: type (not
+  delivered, damaged, different from the description, payment problem, other) and a description (10–2000).
+  At most one open complaint per order per side.
+- States: `open` → `in_review` → `resolved` or `rejected`. The complaint has a thread between the complainant, the
+  other party and Jolt's admin; the admin closes it with a decision note shown to both. **Jolt decides nothing about
+  money** (it holds none): the decision records what the parties are told to do.
+- The order page shows «تقديم شكوى» and the complaint's state; admin queue at `/admin/partners/complaints`.
+- Notifications: `complaint_new` to admins and the other party; `complaint_update` to both parties.
+
+### Supplier reviews and performance
+
+- After an order is `completed`, the owner can rate it once: 1–5 stars and an optional comment (≤ 500). The supplier
+  may reply once. The admin can hide a review with a note (it stops counting).
+- The supplier card and product page show the average and the count once there are at least 3 visible reviews.
+- Admin performance page per supplier: orders, completion rate, cancellation rate (by the supplier), median first
+  reply time to inquiries, average rating, complaints (open and total), reported offers. The supplier sees their own
+  figures on their home page.
+
+### Misleading-offer reports («إبلاغ عن عرض مضلل»)
+
+- On the product page, an owner can report an offer or the badge as misleading with a reason (10–500), once per
+  product. Reports queue at `/admin/partners/reports`; the admin acts with the existing offer flag (phase 1, which
+  removes the badge and the offer's effect) and/or hides the product, or dismisses the report. The reporter is not
+  shown to the supplier.
+
+### Supplier agreement and future-commission settings
+
+- **Agreement:** the admin publishes a numbered version of the supplier agreement (text). Suppliers see the current
+  version and accept it; acceptance is recorded with time and user. **My call:** a supplier that has not accepted the
+  current version can still be read but cannot publish products or confirm orders until they accept (a banner shows
+  why). The first version is published by the admin from the page; until one is published nothing is gated.
+- **Commission settings (recorded only):** a page with a switch «تفعيل العمولة» (off) and a percentage (0–30), global
+  with optional overrides per category. While off, nothing happens. While on, each new order records
+  `commission_pct` and `commission_amount` for Jolt's reports only. **Nothing is charged, collected or deducted** and
+  the supplier is not shown an amount owed, per the brief, until Jolt approves a payment model.
+
+### City management («المدن») `/admin/cities`
+
+- List of cities with name (Arabic and English), region and the active switch; add a city; rename. A city in use
+  cannot be deleted, only made inactive; an inactive city disappears from new choices (owner catalogue, supplier
+  coverage, checkout), while existing records keep it.

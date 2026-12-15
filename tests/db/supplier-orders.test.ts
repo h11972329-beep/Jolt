@@ -253,10 +253,10 @@ test("the order's conversation stays writable after the product is hidden", asyn
 test("product_purchase_options says whether the buy button shows", async () => {
   const { s, product, owner } = await shop();
   const opts = (await q(owner, "select public.product_purchase_options($1, $2) o", [product, s.cityId]))[0].o;
-  expect(opts).toEqual({ buyable: true, methods: ["bank_transfer", "payment_link", "cash_on_delivery", "deposit"] });
+  expect(opts).toEqual({ buyable: true, negotiable: true, negotiation_id: null, methods: ["bank_transfer", "payment_link", "cash_on_delivery", "deposit"] });
   const plain = await approvedSupplier(c);
   const p2 = await publishedProduct(c, plain);
-  expect((await q(owner, "select public.product_purchase_options($1, $2) o", [p2, plain.cityId]))[0].o).toEqual({ buyable: false, methods: [] });
+  expect((await q(owner, "select public.product_purchase_options($1, $2) o", [p2, plain.cityId]))[0].o).toEqual({ buyable: false, negotiable: false, negotiation_id: null, methods: [] });
 });
 
 test("final review: a live free-delivery offer makes delivery free at checkout", async () => {

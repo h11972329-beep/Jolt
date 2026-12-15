@@ -290,3 +290,13 @@ export async function placeOrder(c: pg.Client, owner: string, product: string, c
     return { id, quote };
   });
 }
+
+export type NegotiationInput = { variant?: string | null; quantity?: number; delivery?: boolean; installation?: boolean;
+  unit_price?: number; note?: string | null };
+
+/** Opens a negotiation as `owner` with a first offer (default 4000 SAR a unit, one unit, delivery); returns its id. */
+export async function startNegotiation(c: pg.Client, owner: string, product: string, city: number, o: NegotiationInput = {}) {
+  const i = { variant: null, quantity: 1, delivery: true, installation: false, unit_price: 400000, note: null, ...o };
+  return as(c, owner, async () =>
+    (await c.query("select public.start_negotiation($1) id", [{ product, city, ...i }])).rows[0].id as string);
+}

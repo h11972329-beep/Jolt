@@ -464,3 +464,106 @@ A product is **visible to owners** when it is `published`, its supplier is `appr
 - An owner reads only their own inquiries and messages; a supplier member only their supplier's; admins all.
 - Writes go only through RPCs. No direct table writes for anyone.
 - Anonymous users: nothing.
+
+---
+
+## Phase 3 — purchase
+
+Approved in conversation on 2026-12-15 («موافق ابدأ»), with the owner's additions: the supplier chooses which
+payment methods to offer (electronic, cash on delivery, deposit), the owner picks one at checkout, and the owner and
+supplier can message each other about the order inside Jolt. Electronic payment means **the supplier's own payment
+link** (the owner's answer to the one question asked): Jolt never collects, holds or splits money.
+
+### Payment methods (supplier settings, «طرق الدفع»)
+
+- Four methods, each switched on or off by the supplier; at least one must stay on:
+  - `bank_transfer` «تحويل بنكي»: needs approved bank details (IBAN `SA` + 22 digits, beneficiary, bank name).
+    The owner uploads a receipt.
+  - `payment_link` «دفع إلكتروني»: needs an approved `https` payment link (the supplier's own gateway page). The
+    owner pays there, then presses «دفعت» (a receipt or screenshot is optional).
+  - `cash_on_delivery` «الدفع عند الاستلام»: nothing is paid before delivery.
+  - `deposit` «دفع عربون»: the supplier sets a percentage (10–90). The owner pays the deposit by transfer or link
+    (so one of those must be on), the rest on delivery.
+- **Bank details and the payment link are reviewed by the admin** before owners see them (a stolen supplier account
+  must not be able to redirect money). A change goes back to review; until it is approved the last approved value
+  stays in use, and the methods that need it are hidden if there is none.
+- Each order keeps a copy of the method, the bank details or link, and the deposit percentage as they were when it
+  was placed.
+
+### Checkout («اشترِ المنتج»)
+
+- Button on the product page (next to «استفسر عن المنتج»), for owners with access, when the product is visible, the
+  chosen city is served, the price type is not `negotiable`, and the supplier offers at least one usable method.
+- The page `/owner/partners/[id]/buy?city=` has: variant (if any), quantity (≥ the product's minimum), city,
+  delivery and installation choices (only those the city offers), payment method, delivery address (district and
+  street, 5–300 characters), a note, and a live summary.
+- **The database computes every amount** (`quote_order`), the page only shows it; `place_order` recomputes and
+  refuses if the owner's shown total differs (`PRICE_CHANGED`):
+  - unit price: partner price if the partner terms are live, else base; then the live price offer;
+  - quantity offer when quantity ≥ its minimum;
+  - delivery and installation fees of the city, zero under a live free-delivery or free-installation offer;
+  - VAT 15% on (items + fees) when the supplier has a VAT number and the product's prices exclude VAT;
+  - total, deposit (rounded to the halala) and the amount due on delivery;
+  - expected delivery: today + the city's lead days, shown as a range of dates;
+  - warranty, sale terms and return policy copied onto the order.
+- **Supplier confirmation first** («بانتظار تأكيد المورد») when any of these holds: price type `from`; stock
+  `on_order`, `out`, or a known quantity below the order; partner terms expired; or `cash_on_delivery` is chosen.
+  Otherwise the order is confirmed at once.
+- Rate limit: 10 orders per owner per hour.
+
+### Order states (the 11 of the brief)
+
+`new` → `awaiting_supplier` → `confirmed` → `awaiting_payment` → `paid` → `preparing` → `shipped` →
+`out_for_delivery` → `delivered` → `completed`, and `cancelled` or `returned`.
+
+- `new` and `confirmed` are recorded in the history and pass at once to the next state.
+- After confirmation: `bank_transfer` and `payment_link` go to `awaiting_payment`; `deposit` goes to
+  `awaiting_payment` for the deposit; `cash_on_delivery` goes straight to `preparing`.
+- A separate payment state tells what has been paid: `unpaid`, `proof_sent`, `deposit_paid`, `paid`. An order is
+  never shown as paid because it was sent.
+- **The supplier confirms with changes:** unit price, delivery fee, installation fee, and delivery dates. A change
+  sets «بانتظار موافقتك» and the owner must accept the new total (or cancel) before anything is paid. No price
+  changes after the owner's acceptance.
+- Payment: the owner sends a receipt (transfer) or «دفعت» (link); the supplier presses «تم استلام المبلغ» (full →
+  `paid` → the supplier moves on to `preparing`; deposit → `deposit_paid` and `preparing`). For cash and the rest of
+  a deposit, the supplier records «تم استلام المبلغ» on delivery; `completed` needs the payment state `paid`.
+- The supplier moves `preparing` → `shipped` → `out_for_delivery` → `delivered` (skipping steps forward is allowed).
+  The owner confirms receipt («تم الاستلام») → `completed`; otherwise it completes 7 days after `delivered`, once paid.
+- Cancel: the owner before any payment is confirmed; the supplier before shipping, with a reason. After a confirmed
+  payment, only the supplier records `cancelled` or `returned` with a note; money is returned between them, outside
+  Jolt.
+- Timeouts (daily job): `awaiting_payment` with no receipt after 72 hours → `cancelled`; `awaiting_supplier` with no
+  answer after 72 hours → `cancelled`; `delivered` and paid after 7 days → `completed`.
+- Stock: a known quantity is reduced at confirmation and restored on a cancellation before `shipped`.
+- Every change goes into `supplier_order_events` with time, actor and note; both sides are notified
+  (`order_new`, `order_update`).
+
+### Messages about an order
+
+- The order page shows the conversation of that owner and product (phase 2's inquiry), created if missing, with
+  the same attachments.
+- While the owner has an order with the supplier that is not `completed`, `cancelled` or `returned` (or finished
+  less than 30 days ago), the conversation stays writable even if the product is hidden or the owner's access lapses.
+
+### Screens
+
+- Owner: «طلباتي» `/owner/partners/orders` (list with state) and `/owner/partners/orders/[id]` (summary, timeline,
+  payment instructions and receipt upload, accept changes, cancel, confirm receipt, conversation).
+- Supplier: the «طلبات الشراء» tab in «مركز العملاء والطلبات» `/supplier/orders` and `/supplier/orders/[id]` (confirm
+  or change, payment received, next state, cancel or return, conversation, search by owner or product).
+- Supplier settings: «طرق الدفع» (switches, deposit %, bank details, payment link, with their review state).
+- Supplier home: new orders, orders in progress, completed orders, total value of recorded orders (not cancelled).
+- Admin: the payment-details review queue in `/admin/suppliers` (approve or return with a note).
+
+### Security rules (enforced in Postgres, tested)
+
+- Orders are read by their owner, the supplier's members and admins; written only through RPCs.
+- An owner cannot set prices, totals, states reserved to the supplier, or another owner's order; a supplier cannot
+  touch another supplier's orders or set owner actions.
+- Amounts are computed in the database; the browser's total is only compared.
+- Receipts go to a private bucket `order-receipts` (5 MB; jpg, png, webp, pdf), uploaded through signed links after
+  the checks, readable by the order's parties and admins.
+
+### Left to the builder
+
+- Copy of empty states and buttons, the layout of the summary and timeline.

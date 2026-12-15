@@ -240,8 +240,8 @@ begin
   items := unit * p_qty;
 
   if coalesce(p_delivery, false) then
-    dfee := case when live and public.order_live_offer(p.id, array['free_delivery']::public.offer_kind[]) is not null
-                      and (public.order_live_offer(p.id, array['free_delivery']::public.offer_kind[])).id is not null then 0
+    -- A row-valued IS NOT NULL needs every field non-null, so test the offer's id.
+    dfee := case when live and (public.order_live_offer(p.id, array['free_delivery']::public.offer_kind[])).id is not null then 0
                  else c.delivery_fee end;
   end if;
   if coalesce(p_installation, false) then
@@ -503,8 +503,15 @@ declare
   efrom date := nullif(p ->> 'eta_from', '')::date;
   eto date := nullif(p ->> 'eta_to', '')::date;
   note text := nullif(btrim(coalesce(p ->> 'note', '')), '');
-  q jsonb;
   changed boolean;
+  price_changed boolean;
+  n_unit bigint;
+  n_dfee bigint;
+  n_ifee bigint;
+  n_items bigint;
+  n_vat bigint;
+  n_total bigint;
+  n_dep bigint;
 begin
   if o.status <> 'awaiting_supplier' or o.needs_owner_approval then
     raise exception 'BAD_STATE' using errcode = '23514';
@@ -521,25 +528,31 @@ begin
   if char_length(note) > 500 then
     raise exception 'NOTE_TOO_LONG' using errcode = '23514';
   end if;
-  changed := (unit is not null and unit <> o.unit_price) or (dfee is not null and dfee <> o.delivery_fee)
+  -- Price, fees or dates the supplier changes need the owner's new acceptance. The new amounts come from the
+  -- order's own terms (quantity, VAT rate and deposit percent as placed), never from today's catalogue.
+  price_changed := (unit is not null and unit <> o.unit_price) or (dfee is not null and dfee <> o.delivery_fee)
           or (ifee is not null and ifee <> o.installation_fee);
-  if changed then
-    q := public.compute_order(o.product_id, o.variant_id, o.city_id, o.quantity, o.with_delivery, o.with_installation,
-      o.payment_method::text, coalesce(unit, o.unit_price), coalesce(dfee, o.delivery_fee), coalesce(ifee, o.installation_fee));
+  changed := price_changed or (efrom is not null and (efrom is distinct from o.eta_from or eto is distinct from o.eta_to));
+  if price_changed then
+    n_unit := coalesce(unit, o.unit_price);
+    n_dfee := coalesce(dfee, o.delivery_fee);
+    n_ifee := coalesce(ifee, o.installation_fee);
+    n_items := n_unit * o.quantity;
+    n_vat := round((n_items + n_dfee + n_ifee) * o.vat_rate / 100.0)::bigint;
+    n_total := n_items + n_dfee + n_ifee + n_vat;
+    n_dep := case when o.payment_method = 'deposit' then round(n_total * o.deposit_pct / 100.0)::bigint end;
+    update public.supplier_orders set unit_price = n_unit, items_total = n_items,
+      discount_total = greatest(discount_total + items_total - n_items, 0), delivery_fee = n_dfee, installation_fee = n_ifee,
+      vat_amount = n_vat, total = n_total, deposit_amount = n_dep,
+      due_on_delivery = case payment_method when 'cash_on_delivery' then n_total when 'deposit' then n_total - n_dep else 0 end
+    where id = o.id;
   end if;
-  update public.supplier_orders set
-    eta_from = coalesce(efrom, eta_from), eta_to = coalesce(eto, eta_to),
-    unit_price = coalesce((q ->> 'unit_price')::bigint, unit_price), items_total = coalesce((q ->> 'items_total')::bigint, items_total),
-    discount_total = case when q is null then discount_total else greatest(discount_total + items_total - (q ->> 'items_total')::bigint, 0) end,
-    delivery_fee = coalesce((q ->> 'delivery_fee')::bigint, delivery_fee),
-    installation_fee = coalesce((q ->> 'installation_fee')::bigint, installation_fee),
-    vat_amount = coalesce((q ->> 'vat_amount')::bigint, vat_amount), total = coalesce((q ->> 'total')::bigint, total),
-    deposit_amount = case when q is null then deposit_amount else (q ->> 'deposit_amount')::bigint end,
-    due_on_delivery = coalesce((q ->> 'due_on_delivery')::bigint, due_on_delivery),
-    needs_owner_approval = changed
+  -- A reply restarts the 72-hour clock, now waiting for the owner.
+  update public.supplier_orders set eta_from = coalesce(efrom, eta_from), eta_to = coalesce(eto, eta_to), needs_owner_approval = changed,
+    status_changed_at = case when changed then now() else status_changed_at end
   where id = o.id;
   if changed then
-    perform public.order_event(o.id, 'supplier', coalesce(note, 'عدّل المورد السعر أو الرسوم'));
+    perform public.order_event(o.id, 'supplier', coalesce(note, 'عدّل المورد السعر أو الرسوم أو موعد التسليم'));
   else
     perform public.confirm_order(o.id, 'supplier');
   end if;
@@ -675,13 +688,15 @@ declare
   n_cancel int := 0;
   n_done int := 0;
 begin
-  for r in select id, status from public.supplier_orders
+  for r in select id, status, needs_owner_approval from public.supplier_orders
            where (status = 'awaiting_payment' and payment_state = 'unpaid' and status_changed_at < now() - interval '72 hours')
               or (status = 'awaiting_supplier' and status_changed_at < now() - interval '72 hours')
            for update skip locked loop
     perform public.release_order_stock(r.id);
-    update public.supplier_orders set cancel_reason = case when r.status = 'awaiting_supplier' then 'لم يرد المورد خلال 72 ساعة'
-      else 'لم يصل الدفع خلال 72 ساعة' end, needs_owner_approval = false where id = r.id;
+    update public.supplier_orders set cancel_reason = case
+        when r.status = 'awaiting_supplier' and r.needs_owner_approval then 'لم يوافق المالك على تعديل المورد خلال 72 ساعة'
+        when r.status = 'awaiting_supplier' then 'لم يرد المورد خلال 72 ساعة'
+        else 'لم يصل الدفع خلال 72 ساعة' end, needs_owner_approval = false where id = r.id;
     perform public.order_set_status(r.id, 'cancelled', 'system', 'إلغاء تلقائي');
     perform public.order_notify(r.id, 'system');
     n_cancel := n_cancel + 1;

@@ -258,3 +258,44 @@ test("product_purchase_options says whether the buy button shows", async () => {
   const p2 = await publishedProduct(c, plain);
   expect((await q(owner, "select public.product_purchase_options($1, $2) o", [p2, plain.cityId]))[0].o).toEqual({ buyable: false, methods: [] });
 });
+
+test("final review: a live free-delivery offer makes delivery free at checkout", async () => {
+  const { s, product, owner } = await shop();
+  await q(s.user, "select public.save_offer(null, $1, $2)", [product, { kind: "free_delivery" }]);
+  const quote = (await q(owner, "select public.quote_order($1, null, $2, 1, true, false, 'bank_transfer') q", [product, s.cityId]))[0].q;
+  expect(quote.delivery_fee).toBe(0);
+});
+
+test("final review: a supplier change is priced from the order's own terms, not today's catalogue", async () => {
+  const { s, product, owner } = await shop();
+  const { id } = await placeOrder(c, owner, product, s.cityId, { method: "deposit", quantity: 1 });
+  await c.query("update public.supplier_orders set status = 'awaiting_supplier' where id = $1", [id]);
+  const before = await view(owner, id);
+  // The supplier later raises the deposit to 50%, registers for VAT and stops offering deposits.
+  await q(s.user, "select public.save_payment_methods($1)", [{ bank_transfer: true, deposit: true, deposit_pct: 50 }]);
+  await q(s.user, "select public.save_payment_methods($1)", [{ bank_transfer: true }]);
+  await c.query("update public.suppliers set vat_number = '300000000000003' where id = $1", [s.supplierId]);
+  await call(s.user, "supplier_confirm_order", id, { delivery_fee: 25000 });
+  const after = await view(owner, id);
+  expect(after.vat_rate).toBe(before.vat_rate);
+  expect(after.vat_amount).toBe(0);
+  expect(after.deposit_pct).toBe(30);
+  expect(after.total).toBe(before.total + 10000);
+  expect(after.deposit_amount).toBe(Math.round(after.total * 0.3));
+  expect(after.due_on_delivery).toBe(after.total - after.deposit_amount);
+  expect(after.needs_owner_approval).toBe(true);
+});
+
+test("final review: a date-only change needs the owner, and an answered order is not cancelled as unanswered", async () => {
+  const { s, product, owner } = await shop();
+  const { id } = await placeOrder(c, owner, product, s.cityId, { method: "cash_on_delivery" });
+  await c.query("update public.supplier_orders set status_changed_at = now() - interval '71 hours' where id = $1", [id]);
+  const from = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const to = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+  await call(s.user, "supplier_confirm_order", id, { eta_from: from, eta_to: to });
+  const v = await view(owner, id);
+  expect(v).toMatchObject({ status: "awaiting_supplier", needs_owner_approval: true, eta_from: from, eta_to: to });
+  await c.query("update public.supplier_orders set status_changed_at = status_changed_at - interval '2 hours' where id = $1 and status_changed_at < now() - interval '1 hour'", [id]);
+  await c.query("select public.run_order_timeouts()");
+  expect((await view(owner, id)).status).toBe("awaiting_supplier");
+});

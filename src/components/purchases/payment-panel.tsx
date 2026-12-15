@@ -65,7 +65,7 @@ export function PaymentPanel({ view: v, actions }: { view: OrderView; actions: A
     <section aria-label="الخطوة التالية" className="space-y-4 rounded-card border border-jolt/30 bg-white p-4">
       {a.acceptChanges && (
         <div className="space-y-2">
-          <p className="font-semibold text-ink">عدّل المورد السعر أو الرسوم</p>
+          <p className="font-semibold text-ink">عدّل المورد الطلب (السعر أو الرسوم أو موعد التسليم)</p>
           <p className="text-sm">الإجمالي الجديد <span className="font-bold">{formatSAR(v.total)}</span>. راجع التفاصيل والسجل، ثم وافق أو ألغِ الطلب.</p>
           <OrderButton action={actions.accept} order={v.id} label="الموافقة على التعديل" />
         </div>

@@ -7,7 +7,7 @@ import { AdminNav, ADMIN_LINKS } from "@/components/app/admin-nav";
 
 test("admin nav links every section and marks the current one", () => {
   expect(ADMIN_LINKS.map((l) => [l.label, l.href])).toEqual([
-    ["الرئيسية", "/admin"], ["الشاليهات", "/admin/properties"], ["الموردون", "/admin/suppliers"], ["الباقات", "/admin/plans"], ["المستخدمون", "/admin/users"], ["الخريطة", "/admin/map"],
+    ["الرئيسية", "/admin"], ["الشاليهات", "/admin/properties"], ["الموردون", "/admin/suppliers"], ["أسعار الشركاء", "/admin/partners"], ["المدن", "/admin/cities"], ["الباقات", "/admin/plans"], ["المستخدمون", "/admin/users"], ["الخريطة", "/admin/map"],
     ["الدعم", "/admin/support"], ["المالية", "/admin/finance"], ["المفاتيح", "/admin/flags"], ["السجل", "/admin/audit"],
   ]);
   render(<AdminNav />);

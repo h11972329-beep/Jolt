@@ -43,6 +43,22 @@ const MESSAGES: Record<string, string> = {
   VALIDITY_INVALID: "صلاحية العرض من يوم إلى 30 يوماً",
   QUOTE_EXPIRED: "انتهت صلاحية عرض السعر أو تم استخدامه",
   QUOTE_LOCKED: "سعر هذا الطلب ثابت بعرض سعر ملزم",
+  COMPLAINT_OPEN: "لديك شكوى مفتوحة على هذا الطلب",
+  COMPLAINT_TEXT_INVALID: "اشرح المشكلة في 10 أحرف على الأقل (حتى 2000 حرف)",
+  KIND_INVALID: "اختر نوع المشكلة",
+  MESSAGE_INVALID: "اكتب رسالتك (حتى 2000 حرف)",
+  DECISION_NOTE_REQUIRED: "اكتب قرار الإدارة للطرفين (3–1000 حرف)",
+  STARS_INVALID: "اختر تقييماً من نجمة إلى خمس نجوم",
+  ALREADY_REVIEWED: "قيّمت هذا الطلب من قبل",
+  ALREADY_REPLIED: "رددت على هذا التقييم من قبل",
+  ALREADY_REPORTED: "أبلغت عن هذا المنتج من قبل",
+  REPORT_TEXT_INVALID: "اشرح سبب البلاغ في 10 أحرف على الأقل (حتى 500 حرف)",
+  AGREEMENT_REQUIRED: "وافق على اتفاقية الموردين الحالية أولاً",
+  AGREEMENT_TEXT_INVALID: "نص الاتفاقية بين 50 و20000 حرف",
+  AGREEMENT_OUTDATED: "صدرت نسخة أحدث من الاتفاقية، راجعها ثم وافق عليها",
+  COMMISSION_INVALID: "نسبة العمولة بين 0% و30% ولكل فئة نسبة واحدة",
+  CITY_EXISTS: "توجد مدينة بهذا الاسم",
+  CITY_NAME_INVALID: "اسم المدينة بين حرفين و60 حرفاً",
 };
 export const PURCHASE_FALLBACK = "تعذّر تنفيذ الطلب، حاول مرة أخرى";
 const CODE = new RegExp(`\\b(${Object.keys(MESSAGES).sort((a, b) => b.length - a.length).join("|")})\\b`);

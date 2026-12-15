@@ -3,6 +3,7 @@
 
 import { STATUS_LABEL, type OrderStatus } from "@/lib/purchases/orders";
 import { NEGOTIATION_STATUS_LABEL, type NegotiationStatus } from "@/lib/negotiations/negotiations";
+import { COMPLAINT_STATUS_LABEL, type ComplaintStatus } from "@/lib/oversight/oversight";
 
 export type NotificationText = { title: string; body: string; href: string | null };
 type Payload = Record<string, unknown>;
@@ -26,6 +27,10 @@ const sub = (title: string, body: (p: Payload) => string): Template => (p) => ({
 const day = (v: unknown): string => {
   const d = new Date(str(v));
   return str(v) && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+};
+const complaintHref = (p: Payload) => {
+  const base = str(p.to) === "supplier" ? "/supplier/complaints" : str(p.to) === "admin" ? "/admin/partners/complaints" : "/owner/partners/complaints";
+  return str(p.complaint_id) ? `${base}/${encodeURIComponent(str(p.complaint_id))}` : base;
 };
 const productHref = (p: Payload) => (str(p.product_id) ? `/supplier/products/${encodeURIComponent(str(p.product_id))}` : "/supplier/products");
 const plain = (title: string, body: (p: Payload) => string, href: string | null = null): Template => (p) => ({ title, body: body(p), href });
@@ -99,6 +104,18 @@ const TEMPLATES: Record<string, Template> = {
       body: `التفاوض على${named(p) || " المنتج"}${status ? `: ${status}` : " تغيّر"}.`,
       href: str(p.negotiation_id) ? `${base}/${encodeURIComponent(str(p.negotiation_id))}` : base };
   },
+  complaint_new: (p) => ({ title: `شكوى جديدة${str(p.reference) ? ` ${str(p.reference)}` : ""}`,
+    body: `قُدّمت شكوى على الطلب${str(p.order_reference) ? ` ${str(p.order_reference)}` : ""}${named(p)}.`, href: complaintHref(p) }),
+  complaint_update: (p) => {
+    const status = COMPLAINT_STATUS_LABEL[str(p.status) as ComplaintStatus];
+    return { title: `تحديث على الشكوى${str(p.reference) ? ` ${str(p.reference)}` : ""}`,
+      body: `الشكوى على الطلب${str(p.order_reference) ? ` ${str(p.order_reference)}` : ""}${status ? `: ${status}` : " فيها رسالة جديدة"}.`, href: complaintHref(p) };
+  },
+  review_new: (p) => ({ title: "تقييم جديد", body: `قيّم مالك شاليه طلب${named(p) || "اً"}${str(p.stars) ? ` بـ ${str(p.stars)} من 5` : ""}.`,
+    href: str(p.order_id) ? `/supplier/orders/${encodeURIComponent(str(p.order_id))}` : "/supplier/orders" }),
+  agreement_published: () => ({ title: "اتفاقية الموردين محدّثة", body: "راجع اتفاقية موردي Jolt الجديدة ووافق عليها لتواصل نشر المنتجات وتأكيد الطلبات.",
+    href: "/supplier/agreement" }),
+  report_new: (p) => ({ title: "بلاغ عن عرض مضلل", body: `أبلغ مالك شاليه عن عرض${named(p) || " منتج"}.`, href: "/admin/partners/reports" }),
   payout_review: (p) => ({ title: "بيانات دفع للمراجعة", body: `أرسل${named(p) || " مورد"} بيانات دفع جديدة للمراجعة.`, href: "/admin/suppliers/payouts" }),
   payout_reviewed: (p) => str(p.decision) === "approve"
     ? { title: "اعتُمدت بيانات الدفع", body: "اعتمدت Jolt بيانات الدفع، وتظهر للعملاء في الطلبات الجديدة.", href: "/supplier/settings#payments" }

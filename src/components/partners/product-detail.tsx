@@ -5,6 +5,7 @@ import { formatSAR } from "@/lib/money";
 import { STOCK_LABEL } from "@/lib/supplier/product-schemas";
 import { savingText, type PartnerProduct } from "@/lib/partners/catalogue";
 import { PriceBlock } from "./price-block";
+import { OfficialBadge } from "./official-badge";
 
 const days = (a: number, b: number) => (a === b ? `${a} أيام` : `${a}–${b} أيام`);
 
@@ -104,7 +105,7 @@ export function ProductDetail({ product: p, city, rating, report }: { product: P
           <img src={p.supplier.logoUrl} alt="" className="size-12 rounded-full object-cover" />
         )}
         <div>
-          <p className="font-semibold text-ink">{p.supplier.tradeName}</p>
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{p.supplier.tradeName}<OfficialBadge /></p>
           {p.supplier.mainCity && <p className="text-xs text-muted">{p.supplier.mainCity}</p>}
           {rating}
           {p.supplier.about && <p className="mt-1 text-sm leading-6">{p.supplier.about}</p>}

@@ -53,6 +53,10 @@ export function LoginForm() {
           تقدّم خدمات؟{" "}
           <Link href="/signup/provider" className="font-semibold text-jolt hover:underline">سجّل كمقدم خدمة</Link>
         </p>
+        <p>
+          تبيع لأصحاب الشاليهات؟{" "}
+          <Link href="/signup/supplier" className="font-semibold text-jolt hover:underline">سجّل كمورد رسمي</Link>
+        </p>
       </div>
     </form>
   );

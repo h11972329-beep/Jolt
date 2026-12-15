@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ReviewNote } from "@/components/owner/review-note";
-import { BellRing, CalendarCheck, CalendarClock, CheckCircle2, Coins, Gauge, HandCoins, Home, Plus, ShoppingBag, Wallet } from "lucide-react";
+import { BadgePercent, BellRing, CalendarCheck, CalendarClock, CheckCircle2, Coins, Gauge, HandCoins, Home, Plus, ShoppingBag, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { listOwnerProperties } from "@/lib/onboarding/data.server";
 import { ownerStats } from "@/lib/owner/stats.server";
@@ -38,6 +38,12 @@ export default async function OwnerHome() {
       </div>
 
       <SubscriptionBanner sub={sub} />
+
+      <Link href="/owner/partners" className="flex items-center gap-3 rounded-card border border-jolt/20 bg-jolt-50 px-4 py-3 text-ink hover:border-jolt/40">
+        <BadgePercent className="size-5 shrink-0 text-jolt" aria-hidden />
+        <span><span className="block font-semibold">أسعار شركاء Jolt</span>
+          <span className="block text-sm text-muted">مستلزمات شاليهك من موردين رسميين بأسعار خاصة لمشتركي Jolt</span></span>
+      </Link>
 
       {open > 0 && (
         <Link href="/owner/bookings?f=open" className="flex items-center gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 font-semibold text-ink hover:border-amber-300">

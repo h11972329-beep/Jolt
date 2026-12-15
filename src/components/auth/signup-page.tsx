@@ -10,7 +10,7 @@ import { SignupForm } from "@/components/auth/signup-form";
 const COPY = {
   owner: { title: "أنشئ حساب مالك", subtitle: "ابدأ باستقبال حجوزات شاليهك وطلبات الخدمات من مكان واحد." },
   provider: { title: "سجّل كمقدم خدمة", subtitle: "اعرض خدماتك لضيوف الشاليهات واستقبل الطلبات مباشرة." },
-  supplier: { title: "سجّل كمورد في شركاء Jolt", subtitle: "اعرض منتجاتك لأصحاب الشاليهات المشتركين في Jolt بأسعار خاصة." },
+  supplier: { title: "سجّل كمورد رسمي في Jolt", subtitle: "بعد اعتماد حسابك تظهر منتجاتك لأصحاب الشاليهات بشارة «مورد رسمي» وبأسعار خاصة لهم." },
 } as const satisfies Record<SignupRole, { title: string; subtitle: string }>;
 
 

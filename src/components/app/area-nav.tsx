@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { AreaMore } from "./area-more";
 
 export type NavItem = { label: string; icon: LucideIcon; link?: string; active?: boolean };
 
-/** Sidebar on wide screens, a four-item bottom bar on phones. Items without a link show as disabled with «قريباً». */
+/** Sidebar on wide screens, a short bottom bar on phones with «المزيد» for every other section. Items without a link show as disabled with «قريباً». */
 export function AreaNav({ label, items, mobile }: { label: string; items: NavItem[]; mobile: string[] }) {
   return (
     <>
@@ -44,6 +45,7 @@ export function AreaNav({ label, items, mobile }: { label: string; items: NavIte
               )}
             </li>
           ))}
+          {items.length > mobile.length && <li><AreaMore items={items} /></li>}
         </ul>
       </nav>
     </>

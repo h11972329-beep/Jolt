@@ -4,6 +4,7 @@ import { formatSAR } from "@/lib/money";
 import { STOCK_LABEL } from "@/lib/supplier/product-schemas";
 import type { CatalogueCard } from "@/lib/partners/catalogue";
 import { PriceBlock } from "./price-block";
+import { OfficialBadge } from "./official-badge";
 
 export function ProductCard({ card, city }: { card: CatalogueCard; city: number }) {
   return (
@@ -17,7 +18,7 @@ export function ProductCard({ card, city }: { card: CatalogueCard; city: number 
         </div>
         <div className="space-y-2 p-4">
           <h2 className="line-clamp-2 font-semibold text-ink">{card.name}</h2>
-          <p className="text-xs text-muted">{card.supplierName}{card.brand ? ` · ${card.brand}` : ""}</p>
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted"><span>{card.supplierName}{card.brand ? ` · ${card.brand}` : ""}</span><OfficialBadge /></p>
           <PriceBlock sub={card.subPrice} base={card.basePrice} strike={card.strike} priceType={card.priceType} negotiable={card.negotiable} />
           {card.badge && (
             <div className="space-y-0.5">

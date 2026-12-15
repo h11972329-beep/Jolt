@@ -15,6 +15,18 @@ async function sweepSubscriptions(): Promise<number | null> {
   }
 }
 
+// Cancel stale purchase orders and complete delivered, paid ones (72 h / 7 days); never blocks sending.
+async function runOrderTimeouts(): Promise<{ cancelled: number; completed: number } | null> {
+  try {
+    const { data, error } = await createAdminSupabase().rpc("run_order_timeouts");
+    if (error) throw new Error(error.message);
+    return data && typeof data === "object" ? (data as { cancelled: number; completed: number }) : null;
+  } catch (e) {
+    console.error("cron run_order_timeouts", (e as Error).message);
+    return null;
+  }
+}
+
 // Scheduled sender for queued notifications (in-app push copies, email, SMS fallback).
 // The scheduler calls it with `Authorization: Bearer $CRON_SECRET`.
 export async function GET(request: NextRequest) {
@@ -26,7 +38,8 @@ export async function GET(request: NextRequest) {
   }
   try {
     const swept = await sweepSubscriptions();
-    return NextResponse.json({ ...(await processOutbox(100)), swept });
+    const orders = await runOrderTimeouts();
+    return NextResponse.json({ ...(await processOutbox(100)), swept, orders });
   } catch (e) {
     console.error("cron outbox", (e as Error).message);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });

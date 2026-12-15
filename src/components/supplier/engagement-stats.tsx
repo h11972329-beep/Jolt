@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Eye, MessageSquareReply, MessagesSquare } from "lucide-react";
+import { CheckCircle2, Eye, MessageSquareReply, MessagesSquare, ShoppingBag, Truck, Wallet } from "lucide-react";
+import { formatSAR } from "@/lib/money";
 import { StatCard } from "@/components/ui/stat-card";
 
 /** Views and inquiries, joined to the supplier home in phase 2 (they are real counts, never placeholders). */
@@ -11,6 +12,20 @@ export function EngagementStats({ views, open, waiting }: { views: number; open:
       <Link href="/supplier/inbox?f=waiting" className="block" aria-label={`بانتظار ردك: ${waiting}`}>
         <StatCard label="بانتظار ردك" value={String(waiting)} icon={MessageSquareReply} />
       </Link>
+    </div>
+  );
+}
+
+/** Purchase orders: new (waiting for the supplier or for payment), in progress, completed, and the value of live orders. */
+export function OrderStats({ counts }: { counts: { new: number; inProgress: number; completed: number; totalValue: number } }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Link href="/supplier/orders" className="block" aria-label={`طلبات جديدة: ${counts.new}`}>
+        <StatCard label="طلبات جديدة" value={String(counts.new)} icon={ShoppingBag} />
+      </Link>
+      <Link href="/supplier/orders?filter=active" className="block"><StatCard label="قيد التنفيذ" value={String(counts.inProgress)} icon={Truck} /></Link>
+      <Link href="/supplier/orders?filter=done" className="block"><StatCard label="مكتملة" value={String(counts.completed)} icon={CheckCircle2} /></Link>
+      <StatCard label="قيمة الطلبات" value={formatSAR(counts.totalValue)} icon={Wallet} />
     </div>
   );
 }

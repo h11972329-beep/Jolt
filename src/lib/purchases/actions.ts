@@ -7,6 +7,7 @@ import { purchaseErrorMessage } from "@/lib/purchases/errors";
 import { quoteArgsSchema, type PlaceState, type QuoteArgs, type QuoteResult } from "@/lib/purchases/checkout";
 import { quoteOrder } from "@/lib/purchases/checkout.server";
 import { checkReceipt } from "@/lib/purchases/receipts";
+import { changeSchema } from "@/lib/purchases/supplier";
 import { signedReceiptUpload } from "@/lib/purchases/receipts.server";
 
 /** A fresh database quote for the checkout's current selection. */
@@ -111,4 +112,28 @@ export async function cancelOrder(_prev: OrderActionResult, fd: FormData): Promi
   if (kind !== "cancelled" && kind !== "returned") return { ok: false, message: GONE };
   return run(id, "cancel_order", { p_order: id, p_kind: kind, p_reason: String(fd.get("reason") ?? "") },
     kind === "returned" ? "سُجّل الإرجاع" : "أُلغي الطلب");
+}
+
+/** Confirms a waiting order as ordered, or sends the supplier's changes for the owner's acceptance. */
+export async function supplierConfirm(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("supplier");
+  const id = String(fd.get("order") ?? "");
+  const parsed = changeSchema.safeParse(Object.fromEntries([...fd.entries()].filter(([k]) => k !== "order")));
+  if (!parsed.success) return { ok: false, message: purchaseErrorMessage(parsed.error.issues[0]?.message) };
+  const changed = Object.keys(parsed.data).some((k) => k !== "note");
+  return run(id, "supplier_confirm_order", { p_order: id, p: parsed.data }, changed ? "حُفظ ردك؛ إن تغيّر السعر أو الرسوم يصل للمالك للموافقة" : "تم تأكيد الطلب");
+}
+
+export async function supplierConfirmPayment(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("supplier");
+  const id = String(fd.get("order") ?? "");
+  return run(id, "supplier_confirm_payment", { p_order: id }, "سُجّل استلام المبلغ");
+}
+
+const STEPS = ["preparing", "shipped", "out_for_delivery", "delivered"];
+export async function supplierAdvance(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("supplier");
+  const id = String(fd.get("order") ?? ""), to = String(fd.get("to") ?? "");
+  if (!STEPS.includes(to)) return { ok: false, message: GONE };
+  return run(id, "supplier_advance_order", { p_order: id, p_to: to }, "تم تحديث حالة الطلب");
 }

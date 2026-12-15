@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Clock, EyeOff, Package, PackageCheck } from "lucide-react";
 import { requireRole } from "@/lib/auth/session.server";
 import { loadMySupplier, myEngagement, myProductCounts } from "@/lib/supplier/data.server";
-import { EngagementStats } from "@/components/supplier/engagement-stats";
+import { EngagementStats, OrderStats } from "@/components/supplier/engagement-stats";
+import { supplierOrderCounts } from "@/lib/purchases/orders.server";
 import { supplierChecklist } from "@/lib/supplier/steps";
 import { SetupChecklist, StoreState } from "@/components/supplier/store-state";
 import { NotSupplier } from "@/components/supplier/not-supplier";
@@ -13,8 +14,8 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
   const user = await requireRole("supplier");
   const [me, { sent }] = await Promise.all([loadMySupplier(), searchParams]);
   if (!user.roles.includes("supplier")) return <NotSupplier />;
-  const [counts, engagement] = me ? await Promise.all([myProductCounts(me.id), myEngagement()])
-    : [{ total: 0, published: 0, unpublished: 0, review: 0 }, null];
+  const [counts, engagement, orders] = me ? await Promise.all([myProductCounts(me.id), myEngagement(), supplierOrderCounts()])
+    : [{ total: 0, published: 0, unpublished: 0, review: 0 }, null, null];
   const items = supplierChecklist({ hasStore: !!me, missing: me?.missing ?? ["profile", "areas", "terms"], products: counts.total, published: counts.published });
   return (
     <div className="space-y-6">
@@ -32,6 +33,7 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
           <StatCard label="بانتظار المراجعة" value={String(counts.review)} icon={Clock} />
         </div>
       )}
+      {orders && <OrderStats counts={orders} />}
       {engagement && <EngagementStats views={engagement.views30} open={engagement.open} waiting={engagement.waiting} />}
       <div className="flex flex-wrap gap-2">
         {me ? (

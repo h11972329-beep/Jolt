@@ -8,7 +8,7 @@ afterAll(async () => browser?.close());
 for (const path of ["/supplier", "/supplier/products", "/supplier/products/new", "/supplier/onboarding/profile", "/supplier/settings",
   "/admin/suppliers", "/admin/suppliers/products", "/admin/suppliers/categories",
   "/owner/partners", "/owner/partners/inquiries", "/supplier/inbox", "/admin/plans",
-  "/owner/partners/orders", "/supplier/orders", "/admin/suppliers/payouts"]) {
+  "/owner/partners/orders", "/supplier/orders", "/owner/partners/negotiations", "/supplier/negotiations", "/admin/suppliers/payouts"]) {
   test(`signed-out visit to ${path} goes to login with next`, async () => {
     const page = await browser.newPage();
     await page.goto(`${BASE}${path}`);

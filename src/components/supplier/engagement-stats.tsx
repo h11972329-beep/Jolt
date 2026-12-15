@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Eye, MessageSquareReply, MessagesSquare, ShoppingBag, Truck, Wallet } from "lucide-react";
+import { CheckCircle2, Eye, Handshake, MessageSquareReply, MessagesSquare, ShoppingBag, Truck, Wallet } from "lucide-react";
 import { formatSAR } from "@/lib/money";
 import { StatCard } from "@/components/ui/stat-card";
 
@@ -26,6 +26,18 @@ export function OrderStats({ counts }: { counts: { new: number; inProgress: numb
       <Link href="/supplier/orders?filter=active" className="block"><StatCard label="قيد التنفيذ" value={String(counts.inProgress)} icon={Truck} /></Link>
       <Link href="/supplier/orders?filter=done" className="block"><StatCard label="مكتملة" value={String(counts.completed)} icon={CheckCircle2} /></Link>
       <StatCard label="قيمة الطلبات" value={formatSAR(counts.totalValue)} icon={Wallet} />
+    </div>
+  );
+}
+
+/** Negotiations: those waiting for the supplier's reply (the first thing to act on) and all open ones. */
+export function NegotiationStats({ myTurn, open }: { myTurn: number; open: number }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Link href="/supplier/negotiations?filter=my_turn" className="block" aria-label={`مفاوضات بانتظار ردّك: ${myTurn}`}>
+        <StatCard label="مفاوضات بانتظار ردّك" value={String(myTurn)} icon={Handshake} />
+      </Link>
+      <Link href="/supplier/negotiations" className="block"><StatCard label="مفاوضات مفتوحة" value={String(open)} icon={Handshake} /></Link>
     </div>
   );
 }

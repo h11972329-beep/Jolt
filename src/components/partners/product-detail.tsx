@@ -8,7 +8,8 @@ import { PriceBlock } from "./price-block";
 
 const days = (a: number, b: number) => (a === b ? `${a} أيام` : `${a}–${b} أيام`);
 
-export function ProductDetail({ product: p, city }: { product: PartnerProduct; city: number }) {
+/** `rating` and `report` come from the page (the supplier's verified reviews; the misleading-offer dialog). */
+export function ProductDetail({ product: p, city, rating, report }: { product: PartnerProduct; city: number; rating?: React.ReactNode; report?: React.ReactNode }) {
   const saving = savingText(p.benefit);
   const badge = !!p.benefit?.badge && !p.benefit.blocked && !p.benefit.expired;
   const sub = p.partnerPrice ?? p.basePrice;
@@ -105,9 +106,11 @@ export function ProductDetail({ product: p, city }: { product: PartnerProduct; c
         <div>
           <p className="font-semibold text-ink">{p.supplier.tradeName}</p>
           {p.supplier.mainCity && <p className="text-xs text-muted">{p.supplier.mainCity}</p>}
+          {rating}
           {p.supplier.about && <p className="mt-1 text-sm leading-6">{p.supplier.about}</p>}
         </div>
       </section>
+      {report && <div className="flex justify-end">{report}</div>}
     </article>
   );
 }

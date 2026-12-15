@@ -10,14 +10,17 @@ import { SetupChecklist, StoreState } from "@/components/supplier/store-state";
 import { NotSupplier } from "@/components/supplier/not-supplier";
 import { StatCard } from "@/components/ui/stat-card";
 import { buttonVariants } from "@/components/ui/button";
+import { currentAgreement, supplierPerformance } from "@/lib/oversight/oversight.server";
+import { AgreementBanner } from "@/components/oversight/agreement";
+import { PerformanceCards } from "@/components/oversight/performance-cards";
 
 export default async function SupplierHome({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const user = await requireRole("supplier");
   const [me, { sent }] = await Promise.all([loadMySupplier(), searchParams]);
   if (!user.roles.includes("supplier")) return <NotSupplier />;
-  const [counts, engagement, orders, negotiations] = me
-    ? await Promise.all([myProductCounts(me.id), myEngagement(), supplierOrderCounts(), supplierNegotiationCounts()])
-    : [{ total: 0, published: 0, unpublished: 0, review: 0 }, null, null, null];
+  const [counts, engagement, orders, negotiations, agreement, performance] = me
+    ? await Promise.all([myProductCounts(me.id), myEngagement(), supplierOrderCounts(), supplierNegotiationCounts(), currentAgreement(), supplierPerformance(me.id)])
+    : [{ total: 0, published: 0, unpublished: 0, review: 0 }, null, null, null, null, null];
   const items = supplierChecklist({ hasStore: !!me, missing: me?.missing ?? ["profile", "areas", "terms"], products: counts.total, published: counts.published });
   return (
     <div className="space-y-6">
@@ -26,6 +29,7 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
         <p role="status" className="rounded-control bg-success-50 px-4 py-3 text-sm font-semibold text-success">أرسلنا متجرك للمراجعة، سنبلغك فور اعتماده.</p>
       )}
       <StoreState status={me?.status ?? "draft"} note={me?.reviewNote ?? null} />
+      <AgreementBanner agreement={agreement} />
       {items.some((i) => !i.done) && <SetupChecklist items={items} />}
       {me && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -37,6 +41,12 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
       )}
       {orders && <OrderStats counts={orders} />}
       {negotiations && <NegotiationStats myTurn={negotiations.myTurn} open={negotiations.open} />}
+      {performance && performance.orders > 0 && (
+        <section aria-labelledby="performance" className="space-y-3">
+          <h2 id="performance" className="text-lg font-bold text-ink">أداء متجرك</h2>
+          <PerformanceCards p={performance} />
+        </section>
+      )}
       {engagement && <EngagementStats views={engagement.views30} open={engagement.open} waiting={engagement.waiting} />}
       <div className="flex flex-wrap gap-2">
         {me ? (

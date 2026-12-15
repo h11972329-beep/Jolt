@@ -262,3 +262,16 @@ export async function publishedProduct(c: pg.Client, s: { user: string; supplier
   }
   return id;
 }
+
+export const PAYOUT = { iban: "SA0380000000608010167519", beneficiary: "مصنع الراحة", bank_name: "بنك الراجحي", payment_link: "https://pay.example.com/raha" };
+
+/** An approved supplier with approved bank details and payment link, and the given payment methods on. */
+export async function payableSupplier(c: pg.Client, methods: Record<string, unknown> = { bank_transfer: true, payment_link: true, cash_on_delivery: true, deposit: true, deposit_pct: 30 }) {
+  const s = await approvedSupplier(c);
+  await as(c, s.user, async () => {
+    await c.query("select public.submit_payout_details($1)", [PAYOUT]);
+    await c.query("select public.save_payment_methods($1)", [methods]);
+  });
+  await as(c, s.admin, () => c.query("select public.admin_review_payout($1, 'approve', null)", [s.supplierId]));
+  return s;
+}

@@ -13,12 +13,15 @@ import { reviewProvider, reviewService } from "@/app/admin/actions";
 import { formatSAR } from "@/lib/money";
 import { loadStuckOrders } from "@/lib/admin/stuck.server";
 import { StuckOrders } from "@/components/admin/stuck-orders";
+import { GrowthCharts } from "@/components/admin/growth-charts";
+import type { TrendRow } from "@/components/admin/trend-chart";
 
 export default async function AdminHome() {
   const user = await requireRole("admin");
   const sb = await createServerSupabase();
   const stats = await loadDashboardStats();
-  const [outbox, queues, stuck] = await Promise.all([loadOutbox(), loadReviewQueues(), loadStuckOrders()]);
+  const [outbox, queues, stuck, growth] = await Promise.all([loadOutbox(), loadReviewQueues(), loadStuckOrders(), sb.rpc("admin_growth")]);
+  const growthRows = ((growth.data ?? []) as TrendRow[]);
   const { data: pending } = await sb.from("properties")
     .select("id, name, updated_at, owner:users!properties_owner_id_fkey(full_name), city:cities(name_ar)")
     .eq("status", "pending_review").order("updated_at", { ascending: true }).limit(50);
@@ -42,6 +45,7 @@ export default async function AdminHome() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
       <DashboardStatsGrid s={stats} />
+      <GrowthCharts rows={growthRows} />
       <nav aria-label="أقسام الإدارة" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {ADMIN_LINKS.filter((l) => l.href !== "/admin").map((l) => (
           <Link key={l.href} href={l.href} className="flex items-center gap-2 rounded-control border border-line/70 bg-white px-3 py-2.5 text-sm font-semibold text-ink hover:bg-jolt-50">

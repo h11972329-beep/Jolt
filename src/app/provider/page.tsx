@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { loadProviderOrders } from "@/lib/orders/data.server";
 import { LiveRefresh } from "@/components/orders/live-refresh";
 import { NewOrdersAlert } from "@/components/provider/new-orders-alert";
+import { PushPrompt } from "@/components/app/push-prompt";
 
 export default async function ProviderHome({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const user = await requireRole("provider");
@@ -19,6 +20,7 @@ export default async function ProviderHome({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-ink">أهلاً {user.fullName}</h1>
+      <PushPrompt />
       {sent && stage === "in_review" && <p role="status" className="rounded-control bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">أرسلنا بياناتك للمراجعة، سنبلغك فور اعتماد حسابك.</p>}
       {stage !== "in_review" && <StageNotice stage={stage} note={me?.reviewNote ?? null} />}
       {stage === "draft" && (

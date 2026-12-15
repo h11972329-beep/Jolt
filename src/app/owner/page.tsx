@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { MonthlyChart } from "@/components/owner/monthly-chart";
 import { SubscriptionBanner } from "@/components/owner/subscription-banner";
 import { loadMySubscription } from "@/lib/owner/subscription.server";
+import { PushPrompt } from "@/components/app/push-prompt";
 
 export default async function OwnerHome() {
   const user = await requireRole("owner");
@@ -38,6 +39,7 @@ export default async function OwnerHome() {
       </div>
 
       <SubscriptionBanner sub={sub} />
+      <PushPrompt />
 
       <Link href="/owner/partners" className="flex items-center gap-3 rounded-card border border-jolt/20 bg-jolt-50 px-4 py-3 text-ink hover:border-jolt/40">
         <BadgePercent className="size-5 shrink-0 text-jolt" aria-hidden />

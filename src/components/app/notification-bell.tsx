@@ -44,6 +44,9 @@ export function NotificationBell({ area }: { area: Area }) {
           if (area === "provider" && n.type === "service_order_new") {
             new Audio("/sounds/jolt-alert.wav").play().catch(() => {});
             routerRef.current.refresh();
+          } else if (n.type === "platform_message") {
+            // A message from Jolt while the app is open: Jolt's sound, and the bell shows it.
+            new Audio("/sounds/jolt-alert.wav").play().catch(() => {});
           }
         })
         .subscribe();

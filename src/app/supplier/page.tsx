@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { currentAgreement, supplierPerformance } from "@/lib/oversight/oversight.server";
 import { AgreementBanner } from "@/components/oversight/agreement";
 import { PerformanceCards } from "@/components/oversight/performance-cards";
+import { PushPrompt } from "@/components/app/push-prompt";
 
 export default async function SupplierHome({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const user = await requireRole("supplier");
@@ -25,6 +26,7 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-ink">{me ? me.tradeName : `أهلاً ${user.fullName}`}</h1>
+      <PushPrompt />
       {sent && me?.status === "pending_review" && (
         <p role="status" className="rounded-control bg-success-50 px-4 py-3 text-sm font-semibold text-success">أرسلنا متجرك للمراجعة، سنبلغك فور اعتماده.</p>
       )}

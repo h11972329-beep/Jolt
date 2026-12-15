@@ -790,6 +790,30 @@ begin
   return jsonb_build_object('locked', not public.product_visible(i.product_id) and not public.inquiry_has_live_order(i.id), 'status', i.status);
 end $$;
 
+-- The conversation page reads the same lock.
+create or replace function public.inquiry_view(p_inquiry uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  role text := public.inquiry_participant(p_inquiry);
+  i public.supplier_inquiries;
+begin
+  if role is null then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+  select * into i from public.supplier_inquiries where id = p_inquiry;
+  return jsonb_build_object(
+    'id', i.id, 'role', role, 'status', i.status, 'last_sender', i.last_sender, 'created_at', i.created_at,
+    'locked', not public.product_visible(i.product_id) and not public.inquiry_has_live_order(i.id),
+    'product_id', i.product_id, 'product_name', (select name from public.supplier_products where id = i.product_id),
+    'cover_path', (select path from public.product_images where product_id = i.product_id order by is_cover desc, sort_order limit 1),
+    'supplier_name', (select trade_name from public.suppliers where id = i.supplier_id),
+    'owner_name', (select full_name from public.users where id = i.owner_id),
+    'city_id', i.city_id, 'city', (select name_ar from public.cities where id = i.city_id),
+    'messages', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'sender_kind', m.sender_kind, 'body', m.body,
+        'attachments', to_jsonb(m.attachments), 'created_at', m.created_at) order by m.created_at, m.id)
+      from public.inquiry_messages m where m.inquiry_id = i.id), '[]'));
+end $$;
+
 -- 12. Receipts: a private bucket. The browser uploads through signed links issued after the checks; parties read.
 create or replace function public.can_read_order_receipt(name text) returns boolean
 language plpgsql stable security definer set search_path = public as $$

@@ -5,12 +5,15 @@ import { CloseForm, MessageForm } from "./message-form";
 type Action = (prev: ActionResult, fd: FormData) => Promise<ActionResult>;
 const time = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" });
 
-/** One conversation: messages oldest first, then the reply form unless the product is gone. */
-export function InquiryThreadView({ thread: t, send, close }: { thread: InquiryThread; send: Action; close: Action }) {
+/** One conversation: messages oldest first, then the reply form unless the product is gone. `embedded` sits inside an order page. */
+export function InquiryThreadView({ thread: t, send, close, embedded }: { thread: InquiryThread; send: Action; close: Action; embedded?: boolean }) {
   const other = (sender: string) => (sender === "supplier" ? t.supplierName : t.ownerName);
   const canWrite = !t.locked && t.role !== "admin";
   return (
     <div className="space-y-4">
+      {embedded ? (
+        <h2 className="text-lg font-bold text-ink">المحادثة مع {t.role === "supplier" ? t.ownerName : t.supplierName}</h2>
+      ) : (
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
         <div>
           <h1 className="text-lg font-bold text-ink">{t.productName}</h1>
@@ -21,6 +24,7 @@ export function InquiryThreadView({ thread: t, send, close }: { thread: InquiryT
         </div>
         {canWrite && t.status === "open" && <CloseForm action={close} inquiry={t.id} />}
       </header>
+      )}
       <ol className="space-y-3">
         {t.messages.map((m) => (
           <li key={m.id} className={`max-w-[85%] rounded-card px-4 py-3 text-sm ${m.mine ? "ms-auto bg-jolt-50" : "me-auto border border-line bg-white"}`}>

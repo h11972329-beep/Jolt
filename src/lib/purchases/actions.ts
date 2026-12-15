@@ -1,11 +1,13 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth/session.server";
+import { getCurrentUser, requireRole } from "@/lib/auth/session.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { purchaseErrorMessage } from "@/lib/purchases/errors";
 import { quoteArgsSchema, type PlaceState, type QuoteArgs, type QuoteResult } from "@/lib/purchases/checkout";
 import { quoteOrder } from "@/lib/purchases/checkout.server";
+import { checkReceipt } from "@/lib/purchases/receipts";
+import { signedReceiptUpload } from "@/lib/purchases/receipts.server";
 
 /** A fresh database quote for the checkout's current selection. */
 export async function getQuote(args: QuoteArgs): Promise<QuoteResult> {
@@ -41,4 +43,72 @@ export async function placeOrder(_prev: PlaceState, fd: FormData): Promise<Place
   }
   revalidatePath("/owner/partners/orders");
   redirect(`/owner/partners/orders/${data as string}`);
+}
+
+export type OrderActionResult = { ok: boolean; message?: string };
+type Prepared = { ok: true; path: string; token: string } | { ok: false; message: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GONE = "الطلب غير متاح";
+const refreshOrder = (id: string) => {
+  revalidatePath(`/owner/partners/orders/${id}`);
+  revalidatePath("/owner/partners/orders");
+  revalidatePath(`/supplier/orders/${id}`);
+  revalidatePath("/supplier/orders");
+  revalidatePath("/supplier");
+};
+
+/** Before the receipt is stored: the caller must be the order's owner while payment is awaited; then one signed upload link. */
+export async function prepareReceiptUpload(orderId: string, file: { type: string; size: number }): Promise<Prepared> {
+  await requireRole("owner");
+  if (!UUID.test(String(orderId))) return { ok: false, message: GONE };
+  const bad = checkReceipt({ type: String(file?.type), size: Number(file?.size) });
+  if (bad) return { ok: false, message: bad };
+  const sb = await createServerSupabase();
+  const { data, error } = await sb.rpc("order_view", { p_order: orderId });
+  if (error || !data) return { ok: false, message: GONE };
+  const v = data as { role: string; status: string };
+  if (v.role !== "owner" || v.status !== "awaiting_payment") return { ok: false, message: purchaseErrorMessage("BAD_STATE") };
+  try {
+    return { ok: true, ...(await signedReceiptUpload(orderId, file.type)) };
+  } catch {
+    return { ok: false, message: purchaseErrorMessage("FILE_MISSING") };
+  }
+}
+
+async function run(id: string, fn: string, args: Record<string, unknown>, done: string): Promise<OrderActionResult> {
+  if (!UUID.test(id)) return { ok: false, message: GONE };
+  const sb = await createServerSupabase();
+  const { error } = await sb.rpc(fn, args);
+  if (error) return { ok: false, message: purchaseErrorMessage(error.message) };
+  refreshOrder(id);
+  return { ok: true, message: done };
+}
+
+/** «دفعت»: tells the supplier the owner paid, with the uploaded receipt when there is one. */
+export async function reportPayment(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("owner");
+  const id = String(fd.get("order") ?? "");
+  const path = String(fd.get("path") ?? "") || null;
+  return run(id, "owner_report_payment", { p_order: id, p_path: path }, "أُبلغ المورد بالدفع");
+}
+
+export async function acceptChanges(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("owner");
+  const id = String(fd.get("order") ?? "");
+  return run(id, "owner_accept_changes", { p_order: id }, "تمت الموافقة على التعديل");
+}
+
+export async function confirmReceipt(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  await requireRole("owner");
+  const id = String(fd.get("order") ?? "");
+  return run(id, "owner_confirm_receipt", { p_order: id }, "اكتمل الطلب، شكراً لك");
+}
+
+/** Cancel (or, for the supplier after payment, a return) with a reason; either side, the database decides who may. */
+export async function cancelOrder(_prev: OrderActionResult, fd: FormData): Promise<OrderActionResult> {
+  if (!(await getCurrentUser())) return { ok: false, message: GONE };
+  const id = String(fd.get("order") ?? ""), kind = String(fd.get("kind") ?? "cancelled");
+  if (kind !== "cancelled" && kind !== "returned") return { ok: false, message: GONE };
+  return run(id, "cancel_order", { p_order: id, p_kind: kind, p_reason: String(fd.get("reason") ?? "") },
+    kind === "returned" ? "سُجّل الإرجاع" : "أُلغي الطلب");
 }

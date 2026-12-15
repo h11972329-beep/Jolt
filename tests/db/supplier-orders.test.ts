@@ -243,9 +243,11 @@ test("the order's conversation stays writable after the product is hidden", asyn
   await q(s.user, "select public.set_product_visibility($1, true)", [product]);
   await q(owner, "select public.send_inquiry_message($1, 'متى يصل الطلب؟', '{}')", [inquiry]);
   await q(s.user, "select public.send_inquiry_message($1, 'غداً إن شاء الله', '{}')", [inquiry]);
+  expect((await q(owner, "select public.inquiry_view($1) v", [inquiry]))[0].v.locked).toBe(false);
   await call(owner, "cancel_order", id, "cancelled", "لا حاجة");
   await c.query("update public.supplier_orders set status_changed_at = now() - interval '31 days' where id = $1", [id]);
   await expectError(q(owner, "select public.send_inquiry_message($1, 'مرحبا', '{}')", [inquiry]), "INQUIRY_LOCKED");
+  expect((await q(owner, "select public.inquiry_view($1) v", [inquiry]))[0].v.locked).toBe(true);
 });
 
 test("product_purchase_options says whether the buy button shows", async () => {

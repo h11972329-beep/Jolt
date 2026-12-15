@@ -39,7 +39,10 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <h1 className="text-2xl font-bold text-ink">أسعار شركاء Jolt</h1>
           <p className="mt-1 text-sm text-muted">منتجات من موردين معتمدين بأسعار خاصة لمشتركي Jolt.</p>
         </div>
-        <Link href="/owner/partners/inquiries" className={buttonVariants({ variant: "outline" })}>استفساراتي</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/owner/partners/orders" className={buttonVariants({ variant: "outline" })}>طلباتي</Link>
+          <Link href="/owner/partners/inquiries" className={buttonVariants({ variant: "outline" })}>استفساراتي</Link>
+        </div>
       </div>
       <form role="search" className="grid gap-2 sm:grid-cols-[auto_1fr_auto_auto]">
         <select name="city" defaultValue={city} aria-label="المدينة" className={cn(fieldClass, "h-11")}>

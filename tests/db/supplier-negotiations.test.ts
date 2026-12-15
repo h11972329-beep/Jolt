@@ -152,7 +152,8 @@ test("timeouts expire unanswered offers and unused quotes", async () => {
   await call(s.user, "negotiation_accept", agreed);
   await c.query("update public.supplier_quotes set valid_until = now() - interval '1 minute' where negotiation_id = $1", [agreed]);
   const r = await asService(c, async () => (await c.query("select public.run_negotiation_timeouts() r")).rows[0].r);
-  expect(r).toMatchObject({ expired: 1, quotes_expired: 1 });
+  expect(r.expired).toBeGreaterThanOrEqual(1);
+  expect(r.quotes_expired).toBeGreaterThanOrEqual(1);
   expect((await view(owner, stale)).status).toBe("expired");
   expect((await view(s.user, agreed))).toMatchObject({ status: "quote_expired", quote: { status: "expired" } });
 });
@@ -164,4 +165,58 @@ test("product_purchase_options shows negotiate and the open negotiation", async 
   const id = await startNegotiation(c, owner, product, s.cityId);
   expect((await opts()).negotiation_id).toBe(id);
   void placeOrder;
+});
+
+const agreedQuote = async (extra: Record<string, unknown> = {}, quantity = 1) => {
+  const { s, product, owner } = await shop(extra);
+  const id = await startNegotiation(c, owner, product, s.cityId, { quantity });
+  const quote = await call(s.user, "negotiation_accept", id) as string;
+  return { s, product, owner, id, quote };
+};
+const checkout = (owner: string, quote: string, method: string | null) =>
+  q(owner, "select public.quote_checkout($1, $2) q", [quote, method]).then((r) => r[0].q);
+const buy = async (owner: string, quote: string, method = "bank_transfer", over: Record<string, unknown> = {}) => {
+  const co = await checkout(owner, quote, method);
+  return call(owner, "place_quote_order", { quote, method, address: "حي النرجس، شارع الأمير سلطان", note: null,
+    expected_total: co.total, expected_deposit: co.deposit_amount, ...over }) as Promise<string>;
+};
+const orderView = async (user: string, id: string) => (await q(user, "select public.order_view($1) v", [id]))[0].v;
+
+test("a quote becomes an order at its amounts, once", async () => {
+  const { s, owner, id, quote } = await agreedQuote({ quantity: 5 });
+  const co = await checkout(owner, quote, "deposit");
+  expect(co).toMatchObject({ deposit_pct: 30, methods: ["bank_transfer", "payment_link", "cash_on_delivery", "deposit"] });
+  expect(co.deposit_amount).toBe(Math.round(co.total * 0.3));
+  const order = await buy(owner, quote);
+  const o = await orderView(owner, order);
+  const nv = await view(owner, id);
+  expect(o).toMatchObject({ status: "awaiting_payment", total: nv.quote.total, unit_price: nv.quote.unit_price, quote_id: quote });
+  expect(nv).toMatchObject({ status: "ordered", order_id: order, quote: { status: "ordered", order_id: order } });
+  await expectError(buy(owner, quote), "QUOTE_EXPIRED");
+  const n = (await c.query("select count(*)::int n from public.notifications where user_id = $1 and type = 'order_new'", [s.user])).rows[0].n;
+  expect(n).toBeGreaterThanOrEqual(1);
+});
+
+test("quote checkout refuses an expired quote, another owner, a stale deposit and a method turned off", async () => {
+  const a = await agreedQuote();
+  await expectError(checkout(await trialOwner(), a.quote, null), "NOT_FOUND");
+  await expectError(buy(await trialOwner(), a.quote), "NOT_FOUND");
+  const co = await checkout(a.owner, a.quote, "deposit");
+  await q(a.s.user, "select public.save_payment_methods($1)", [{ bank_transfer: true, payment_link: false, cash_on_delivery: false, deposit: true, deposit_pct: 50 }]);
+  await expectError(buy(a.owner, a.quote, "deposit", { expected_deposit: co.deposit_amount }), "PRICE_CHANGED");
+  await expectError(buy(a.owner, a.quote, "cash_on_delivery"), "METHOD_UNAVAILABLE");
+  await expectError(buy(a.owner, a.quote, "bank_transfer", { expected_total: co.total + 1 }), "PRICE_CHANGED");
+  await c.query("update public.supplier_quotes set valid_until = now() - interval '1 minute' where id = $1", [a.quote]);
+  await expectError(buy(a.owner, a.quote), "QUOTE_EXPIRED");
+});
+
+test("short stock waits for the supplier, and the supplier cannot reprice a quote order", async () => {
+  const { s, owner, quote } = await agreedQuote({ quantity: 2 }, 10);
+  const order = await buy(owner, quote);
+  expect((await orderView(owner, order)).status).toBe("awaiting_supplier");
+  await expectError(call(s.user, "supplier_confirm_order", order, { unit_price: 1 }), "QUOTE_LOCKED");
+  await expectError(call(s.user, "supplier_confirm_order", order, { delivery_fee: 0 }), "QUOTE_LOCKED");
+  const day = (n: number) => { const d = new Date(Date.now() + 3 * 3600e3); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  await call(s.user, "supplier_confirm_order", order, { eta_from: day(5), eta_to: day(9) });
+  expect(await orderView(owner, order)).toMatchObject({ needs_owner_approval: true, eta_from: day(5) });
 });

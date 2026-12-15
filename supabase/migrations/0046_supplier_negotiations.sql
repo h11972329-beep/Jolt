@@ -540,3 +540,205 @@ begin
   execute 'revoke execute on function public.run_negotiation_timeouts() from public, anon, authenticated';
   execute 'grant execute on function public.run_negotiation_timeouts() to service_role';
 end $$;
+
+-- 9. «تأكيد الشراء»: a binding quote becomes a phase-3 order at its amounts.
+alter table public.supplier_orders add column quote_id uuid references public.supplier_quotes (id) on delete set null;
+create unique index supplier_orders_quote_idx on public.supplier_orders (quote_id) where quote_id is not null;
+
+-- The owner's active quote, locked when p_lock; anyone else reads «not found», a used or late one «expired».
+create or replace function public.quote_for_owner(p_quote uuid, p_lock boolean) returns public.supplier_quotes
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  qt public.supplier_quotes;
+begin
+  if p_lock then
+    select * into qt from public.supplier_quotes where id = p_quote for update;
+  else
+    select * into qt from public.supplier_quotes where id = p_quote;
+  end if;
+  if not found or qt.owner_id is distinct from auth.uid() then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+  perform public.require_order_buyer(qt.product_id);
+  if qt.status <> 'active' or qt.valid_until <= now() then
+    raise exception 'QUOTE_EXPIRED' using errcode = '23514';
+  end if;
+  return qt;
+end $$;
+
+-- What the owner would pay with a method: the quote's total, today's deposit percent and dates.
+create or replace function public.quote_payment_terms(qt public.supplier_quotes, p_method text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  opts jsonb := public.supplier_payment_options(qt.supplier_id);
+  pct int := (opts ->> 'deposit_pct')::int;
+  dep bigint;
+  today date := (now() at time zone 'Asia/Riyadh')::date;
+begin
+  if p_method is not null and not (opts -> 'methods' ? p_method) then
+    raise exception 'METHOD_UNAVAILABLE' using errcode = '23514';
+  end if;
+  dep := case when p_method = 'deposit' then round(qt.total * pct / 100.0)::bigint end;
+  return jsonb_build_object('total', qt.total, 'deposit_pct', pct, 'deposit_amount', dep,
+    'due_on_delivery', case p_method when 'deposit' then qt.total - dep when 'cash_on_delivery' then qt.total else 0 end,
+    'methods', opts -> 'methods', 'eta_from', today + qt.lead_days_min, 'eta_to', today + qt.lead_days_max,
+    'valid_until', qt.valid_until);
+end $$;
+
+create or replace function public.quote_checkout(p_quote uuid, p_method text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  return public.quote_payment_terms(public.quote_for_owner(p_quote, false), nullif(p_method, ''));
+end $$;
+
+create or replace function public.place_quote_order(p jsonb) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  qt public.supplier_quotes;
+  method text := nullif(p ->> 'method', '');
+  addr text := btrim(coalesce(p ->> 'address', ''));
+  note text := nullif(btrim(coalesce(p ->> 'note', '')), '');
+  t jsonb;
+  inv record;
+  d public.supplier_payout_details;
+  nref text;
+  oid uuid;
+  ref text;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('place_order:' || auth.uid()::text, 0));
+  qt := public.quote_for_owner((p ->> 'quote')::uuid, true);
+  if method is null then
+    raise exception 'METHOD_UNAVAILABLE' using errcode = '23514';
+  end if;
+  t := public.quote_payment_terms(qt, method);
+  if char_length(addr) not between 5 and 300 then
+    raise exception 'ADDRESS_INVALID' using errcode = '23514';
+  end if;
+  if char_length(note) > 500 then
+    raise exception 'NOTE_TOO_LONG' using errcode = '23514';
+  end if;
+  if (select count(*) from public.supplier_orders where owner_id = auth.uid() and created_at > now() - interval '1 hour') >= 10 then
+    raise exception 'RATE_LIMITED' using errcode = '23514';
+  end if;
+  if (p ->> 'expected_total') is null or (p ->> 'expected_total')::bigint <> qt.total
+     or (method = 'deposit' and ((p ->> 'expected_deposit') is null
+         or (p ->> 'expected_deposit')::bigint is distinct from (t ->> 'deposit_amount')::bigint)) then
+    raise exception 'PRICE_CHANGED' using errcode = '23514';
+  end if;
+  select i.stock_status, i.quantity into inv from public.product_inventory i
+  where i.product_id = qt.product_id and i.variant_id is not distinct from qt.variant_id for update;
+  select * into d from public.supplier_payout_details where supplier_id = qt.supplier_id;
+
+  insert into public.supplier_orders (product_id, variant_id, supplier_id, owner_id, city_id, quantity, with_delivery, with_installation,
+    address, note, payment_method, deposit_pct, payout, product_name, variant_name, unit_price, items_total, discount_total,
+    delivery_fee, installation_fee, vat_rate, vat_amount, total, deposit_amount, due_on_delivery, eta_from, eta_to,
+    warranty, sale_terms, return_policy, quote_id)
+  values (qt.product_id, qt.variant_id, qt.supplier_id, auth.uid(), qt.city_id, qt.quantity, qt.with_delivery, qt.with_installation,
+    addr, note, method::public.supplier_order_payment_method,
+    case when method = 'deposit' then (t ->> 'deposit_pct')::int end,
+    jsonb_build_object('iban', case when method in ('bank_transfer', 'deposit') then d.iban end,
+      'beneficiary', case when method in ('bank_transfer', 'deposit') then d.beneficiary end,
+      'bank_name', case when method in ('bank_transfer', 'deposit') then d.bank_name end,
+      'payment_link', case when method in ('payment_link', 'deposit') then d.payment_link end),
+    qt.product_name, qt.variant_name, qt.unit_price, qt.items_total, qt.discount_total, qt.delivery_fee, qt.installation_fee,
+    qt.vat_rate, qt.vat_amount, qt.total, (t ->> 'deposit_amount')::bigint, (t ->> 'due_on_delivery')::bigint,
+    (t ->> 'eta_from')::date, (t ->> 'eta_to')::date, qt.warranty, qt.sale_terms, qt.return_policy, qt.id)
+  returning id, reference into oid, ref;
+  perform public.order_event(oid, 'owner', note);
+  update public.supplier_quotes set status = 'ordered', order_id = oid where id = qt.id;
+  update public.supplier_negotiations set status = 'ordered' where id = qt.negotiation_id returning reference into nref;
+  update public.supplier_orders set inquiry_id = (select inquiry_id from public.supplier_negotiations where id = qt.negotiation_id)
+  where id = oid;
+  perform public.negotiation_message(qt.negotiation_id, 'owner', 'طلب شراء ' || ref || ' من عرض السعر ' || nref || ' — الكمية ' || qt.quantity);
+  perform public.notify_supplier(qt.supplier_id, 'order_new', jsonb_build_object('order_id', oid, 'reference', ref, 'name', qt.product_name,
+    'owner_name', (select full_name from public.users where id = auth.uid())));
+  -- The price is agreed; only short or unknown stock waits for the supplier.
+  if inv.stock_status is null or inv.stock_status in ('on_order', 'out') or (inv.quantity is not null and inv.quantity < qt.quantity) then
+    perform public.order_set_status(oid, 'awaiting_supplier', 'system', 'stock');
+  else
+    perform public.confirm_order(oid, 'system');
+  end if;
+  return oid;
+end $$;
+
+create or replace function public.supplier_confirm_order(p_order uuid, p jsonb) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  o public.supplier_orders := public.order_for(p_order, 'supplier');
+  unit bigint := nullif(p ->> 'unit_price', '')::bigint;
+  dfee bigint := nullif(p ->> 'delivery_fee', '')::bigint;
+  ifee bigint := nullif(p ->> 'installation_fee', '')::bigint;
+  efrom date := nullif(p ->> 'eta_from', '')::date;
+  eto date := nullif(p ->> 'eta_to', '')::date;
+  note text := nullif(btrim(coalesce(p ->> 'note', '')), '');
+  changed boolean;
+  price_changed boolean;
+  n_unit bigint;
+  n_dfee bigint;
+  n_ifee bigint;
+  n_items bigint;
+  n_vat bigint;
+  n_total bigint;
+  n_dep bigint;
+begin
+  if o.status <> 'awaiting_supplier' or o.needs_owner_approval then
+    raise exception 'BAD_STATE' using errcode = '23514';
+  end if;
+  -- An order from a binding quote keeps its price: only the delivery dates may change (with the owner's approval).
+  if o.quote_id is not null and (unit is not null or dfee is not null or ifee is not null) then
+    raise exception 'QUOTE_LOCKED' using errcode = '23514';
+  end if;
+  if (unit is not null and unit not between 0 and 1000000000) or (dfee is not null and dfee not between 0 and 10000000)
+     or (ifee is not null and ifee not between 0 and 10000000) or (dfee is not null and not o.with_delivery and dfee > 0)
+     or (ifee is not null and not o.with_installation and ifee > 0) then
+    raise exception 'AMOUNT_INVALID' using errcode = '23514';
+  end if;
+  if (efrom is not null or eto is not null) and (efrom is null or eto is null or eto < efrom
+      or efrom < (now() at time zone 'Asia/Riyadh')::date or eto > (now() at time zone 'Asia/Riyadh')::date + 365) then
+    raise exception 'DATES_INVALID' using errcode = '23514';
+  end if;
+  if char_length(note) > 500 then
+    raise exception 'NOTE_TOO_LONG' using errcode = '23514';
+  end if;
+  -- Price, fees or dates the supplier changes need the owner's new acceptance. The new amounts come from the
+  -- order's own terms (quantity, VAT rate and deposit percent as placed), never from today's catalogue.
+  price_changed := (unit is not null and unit <> o.unit_price) or (dfee is not null and dfee <> o.delivery_fee)
+          or (ifee is not null and ifee <> o.installation_fee);
+  changed := price_changed or (efrom is not null and (efrom is distinct from o.eta_from or eto is distinct from o.eta_to));
+  if price_changed then
+    n_unit := coalesce(unit, o.unit_price);
+    n_dfee := coalesce(dfee, o.delivery_fee);
+    n_ifee := coalesce(ifee, o.installation_fee);
+    n_items := n_unit * o.quantity;
+    n_vat := round((n_items + n_dfee + n_ifee) * o.vat_rate / 100.0)::bigint;
+    n_total := n_items + n_dfee + n_ifee + n_vat;
+    n_dep := case when o.payment_method = 'deposit' then round(n_total * o.deposit_pct / 100.0)::bigint end;
+    update public.supplier_orders set unit_price = n_unit, items_total = n_items,
+      discount_total = greatest(discount_total + items_total - n_items, 0), delivery_fee = n_dfee, installation_fee = n_ifee,
+      vat_amount = n_vat, total = n_total, deposit_amount = n_dep,
+      due_on_delivery = case payment_method when 'cash_on_delivery' then n_total when 'deposit' then n_total - n_dep else 0 end
+    where id = o.id;
+  end if;
+  -- A reply restarts the 72-hour clock, now waiting for the owner.
+  update public.supplier_orders set eta_from = coalesce(efrom, eta_from), eta_to = coalesce(eto, eta_to), needs_owner_approval = changed,
+    status_changed_at = case when changed then now() else status_changed_at end
+  where id = o.id;
+  if changed then
+    perform public.order_event(o.id, 'supplier', coalesce(note, 'عدّل المورد السعر أو الرسوم أو موعد التسليم'));
+  else
+    perform public.confirm_order(o.id, 'supplier');
+  end if;
+  perform public.order_notify(o.id, 'supplier');
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['public.quote_checkout(uuid, text)', 'public.place_quote_order(jsonb)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+  foreach f in array array['public.quote_for_owner(uuid, boolean)', 'public.quote_payment_terms(public.supplier_quotes, text)'] loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+  end loop;
+end $$;

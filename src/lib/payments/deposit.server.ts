@@ -10,13 +10,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 export async function loadPayOptions(propertyId: string): Promise<PayOptions> {
-  const fallback = { cash: true, deposit: false, depositPercent: 30, platform: false };
+  const fallback = { cash: true, deposit: false, transfer: false, depositPercent: 30, platform: false, configured: false };
   if (!UUID.test(propertyId)) return fallback;
   const sb = createPublicSupabase();
   if (!sb) return fallback;
   const { data } = await sb.rpc("property_pay_options", { p_property: propertyId });
-  const o = data as { cash: boolean; deposit: boolean; deposit_percent: number; platform: boolean } | null;
-  return o ? { cash: o.cash, deposit: o.deposit, depositPercent: Number(o.deposit_percent), platform: o.platform } : fallback;
+  const o = data as { cash: boolean; deposit: boolean; transfer?: boolean; deposit_percent: number; platform: boolean; configured?: boolean } | null;
+  return o ? { cash: o.cash, deposit: o.deposit, transfer: o.transfer === true, depositPercent: Number(o.deposit_percent), platform: o.platform,
+    configured: o.configured === true } : fallback;
 }
 
 /** Records the guest's choice on the request they just made. A failure leaves the request as cash, as before. */
@@ -36,12 +37,13 @@ export async function loadDeposit(token: string): Promise<DepositView | null> {
   return {
     method: (d.method as PayMethod | null) ?? null, amount: d.amount == null ? null : Number(d.amount), total: Number(d.total), status: String(d.status),
     account: (d.account as DepositView["account"]) ?? null, receipt: d.receipt === true,
-    receiptAt: (d.receipt_at as string | null) ?? null, receiptDue: (d.receipt_due as string | null) ?? null,
+    receiptAt: (d.receipt_at as string | null) ?? null, receiptDue: (d.receipt_due as string | null) ?? null, verified: d.verified === true,
   };
 }
 
 const ERR: Record<string, string> = {
   BAD_TRANSITION: "لم يعد هذا الطلب يقبل إيصالاً.",
+  RECEIPT_LOCKED: "تحقق المالك من وصول المبلغ، فلا حاجة لإيصال آخر.",
   NOT_FOUND: "هذا الحجز لا يطلب عربوناً.",
 };
 

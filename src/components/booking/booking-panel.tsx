@@ -153,8 +153,10 @@ export function BookingPanel(props: PanelProps) {
               )}
               <p className="flex items-start gap-2 rounded-control bg-jolt-50 px-3 py-2 text-xs text-ink">
                 <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
-                {method === "deposit" && quote?.ok
-                  ? `بعد إرسال الطلب تظهر لك بيانات حساب المالك: حوّل عربوناً قدره ${formatSAR(depositOf(quote.subtotal, props.depositPercent ?? 30))} وارفع صورة الإيصال خلال ساعتين، ثم يؤكد المالك حجزك. الباقي يُدفع عند الوصول.`
+                {method === "transfer" && quote?.ok
+                  ? `بعد إرسال الطلب تظهر لك بيانات حساب المالك: حوّل مبلغ الحجز كاملاً ${formatSAR(quote.subtotal)} وارفع صورة الإيصال في نفس الصفحة خلال ساعتين، فيتأكد حجزك تلقائياً.`
+                  : method === "deposit" && quote?.ok
+                  ? `بعد إرسال الطلب تظهر لك بيانات حساب المالك: حوّل عربوناً قدره ${formatSAR(depositOf(quote.subtotal, props.depositPercent ?? 30))} وارفع صورة الإيصال خلال ساعتين، فيتأكد حجزك تلقائياً. الباقي يُدفع عند الوصول.`
                   : method === "cash"
                   ? "هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والمبلغ يُدفع للمالك عند الوصول."
                   : !payOnline

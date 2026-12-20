@@ -47,7 +47,8 @@ export async function listOwnerBookings(propertyId: string, filter: BookingFilte
 export type OwnerBookingDetail = OwnerBookingRow & {
   propertyId: string; guestsCount: number | null; notes: string | null; ownerNote: string | null; createdAt: string; updatedAt: string;
   holdExpiresAt: string | null; rules: RefundRule[]; paymentStatus: string;
-  payMethod: "cash" | "deposit" | "platform" | null; depositAmount: number | null; depositReceiptPath: string | null; depositReceiptAt: string | null;
+  payMethod: "cash" | "deposit" | "transfer" | "platform" | null; depositAmount: number | null; depositReceiptPath: string | null; depositReceiptAt: string | null;
+  depositVerifiedAt: string | null;
 };
 
 export async function loadOwnerBooking(id: string): Promise<OwnerBookingDetail | null> {
@@ -55,7 +56,7 @@ export async function loadOwnerBooking(id: string): Promise<OwnerBookingDetail |
   const sb = await createServerSupabase();
   const { data } = await sb.from("bookings")
     .select(`id, property_id, reference, status, stay, nights, total, source, owner_note, created_at, updated_at, hold_expires_at, payment_status,
-      owner_respond_by, cancellation_policy_snapshot, pay_method, deposit_amount, deposit_receipt_path, deposit_receipt_at,
+      owner_respond_by, cancellation_policy_snapshot, pay_method, deposit_amount, deposit_receipt_path, deposit_receipt_at, deposit_verified_at,
       guest:booking_guests(name, phone, guests_count, notes), period:property_periods(name)`)
     .eq("id", id).maybeSingle();
   if (!data) return null;
@@ -66,6 +67,7 @@ export async function loadOwnerBooking(id: string): Promise<OwnerBookingDetail |
     rules: (data.cancellation_policy_snapshot ?? []) as RefundRule[], paymentStatus: data.payment_status ?? "unpaid",
     payMethod: (data.pay_method as OwnerBookingDetail["payMethod"]) ?? null, depositAmount: data.deposit_amount == null ? null : Number(data.deposit_amount),
     depositReceiptPath: data.deposit_receipt_path ?? null, depositReceiptAt: data.deposit_receipt_at ?? null,
+    depositVerifiedAt: data.deposit_verified_at ?? null,
   };
 }
 

@@ -14,6 +14,8 @@ import { BookingDecision } from "@/components/owner/booking-decision";
 import { bookingPaymentLabel, cancelUntil } from "@/lib/owner/booking-payment";
 import { receiptPathForBooking, receiptSignedUrl } from "@/lib/payments/bank-transfer.server";
 import { METHOD_LABEL } from "@/lib/payments/deposit";
+import { verifyDeposit } from "../actions";
+import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/orders/countdown";
 
 export const metadata: Metadata = { title: "تفاصيل الحجز" };
@@ -40,6 +42,9 @@ export default async function BookingDetail({ params, searchParams }: { params: 
     ["الدخول والخروج", `${formatClock(b.checkIn.slice(11))} · ${formatClock(b.checkOut.slice(11))}`],
     ["المبلغ", formatSAR(b.total)],
     ["الدفع", b.payMethod ? METHOD_LABEL[b.payMethod] : bookingPaymentLabel(b.paymentStatus)],
+    ...(b.payMethod === "transfer" && b.depositAmount !== null
+      ? [["المحوّل لحسابك", formatSAR(b.depositAmount)] as [string, React.ReactNode]]
+      : []),
     ...(b.payMethod === "deposit" && b.depositAmount !== null
       ? [["العربون", `${formatSAR(b.depositAmount)} · الباقي عند الوصول ${formatSAR(Math.max(0, b.total - b.depositAmount))}`] as [string, React.ReactNode]]
       : []),
@@ -67,15 +72,23 @@ export default async function BookingDetail({ params, searchParams }: { params: 
       )}
       <BookingDecision bookingId={b.id} status={b.status} paymentStatus={b.paymentStatus}
         transfer={transfer} cancelUntil={transfer ? cancelUntil(b.checkIn) : undefined} />
-      {b.payMethod === "deposit" && b.status === "pending_approval" && (
-        <p className={`rounded-control px-3 py-2 text-sm ${depositUrl ? "bg-jolt-50 text-ink" : "bg-amber-50 text-amber-900"}`}>
-          {depositUrl
-            ? "رفع الضيف إيصال العربون. تأكد من وصول المبلغ إلى حسابك قبل قبول الحجز."
-            : "لم يرفع الضيف إيصال العربون بعد. يُلغى الطلب تلقائياً إن لم يرفعه خلال ساعتين من الطلب."}
+      {(b.payMethod === "deposit" || b.payMethod === "transfer") && b.status === "pending_approval" && (
+        <p className="rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          لم يرفع الضيف إيصال التحويل بعد. يتأكد الحجز تلقائياً عند رفعه، ويُلغى الطلب إن لم يرفعه خلال ساعتين من الطلب.
         </p>
       )}
+      {(b.payMethod === "deposit" || b.payMethod === "transfer") && b.depositReceiptAt && (b.status === "confirmed" || b.status === "completed") && (
+        b.depositVerifiedAt
+          ? <p className="rounded-control bg-emerald-50 px-3 py-2 text-sm text-emerald-900">تحققت من وصول المبلغ إلى حسابك.</p>
+          : (
+            <div className="space-y-2 rounded-control bg-jolt-50 px-3 py-3 text-sm text-ink">
+              <p>تأكد الحجز تلقائياً برفع الضيف إيصال التحويل. افتح الإيصال وتحقّق من وصول المبلغ إلى حسابك. إن لم يصل، راسل الضيف بالواتساب أو ألغِ الحجز.</p>
+              <form action={verifyDeposit.bind(null, b.id)}><Button type="submit" size="sm" variant="success">تحققت من وصول المبلغ</Button></form>
+            </div>
+          )
+      )}
       {depositUrl && (
-        <a href={depositUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>عرض إيصال العربون</a>
+        <a href={depositUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>عرض إيصال {b.payMethod === "transfer" ? "التحويل" : "العربون"}</a>
       )}
       {receiptUrl && (
         <a href={receiptUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>عرض إيصال التحويل</a>

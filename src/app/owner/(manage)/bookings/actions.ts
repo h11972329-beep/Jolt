@@ -39,3 +39,11 @@ export async function createManualBooking(propertyId: string, _prev: ManualState
   revalidatePath("/owner", "layout");
   redirect(`/owner/bookings/${data as string}?p=${propertyId}`);
 }
+
+/** The owner saw the guest's transfer (deposit or whole amount) arrive in their account. */
+export async function verifyDeposit(bookingId: string): Promise<void> {
+  await requireRole("owner");
+  const sb = await createServerSupabase();
+  await sb.rpc("owner_verify_deposit", { p_booking: bookingId });
+  revalidatePath("/owner", "layout");
+}

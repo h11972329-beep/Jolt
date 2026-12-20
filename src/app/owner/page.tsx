@@ -14,6 +14,8 @@ import { MonthlyChart } from "@/components/owner/monthly-chart";
 import { SubscriptionBanner } from "@/components/owner/subscription-banner";
 import { loadMySubscription } from "@/lib/owner/subscription.server";
 import { PushPrompt } from "@/components/app/push-prompt";
+import { PaySetupCard } from "@/components/owner/pay-setup-card";
+import { createServerSupabase } from "@/lib/supabase/server";
 
 export default async function OwnerHome() {
   const user = await requireRole("owner");
@@ -30,7 +32,10 @@ export default async function OwnerHome() {
     );
   }
 
-  const [s, open, sub] = await Promise.all([ownerStats(), countOpenRequests(), loadMySubscription()]);
+  const [s, open, sub, paid] = await Promise.all([ownerStats(), countOpenRequests(), loadMySubscription(),
+    createServerSupabase().then((sb) => sb.from("property_payment_settings").select("property_id").in("property_id", properties.map((p) => p.id)))]);
+  const configured = new Set((paid.data ?? []).map((r) => r.property_id as string));
+  const unpaid = properties.find((p) => !configured.has(p.id));
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -40,6 +45,7 @@ export default async function OwnerHome() {
 
       <SubscriptionBanner sub={sub} />
       <PushPrompt />
+      <PaySetupCard property={unpaid ? { id: unpaid.id, name: unpaid.name } : null} />
 
       <Link href="/owner/partners" className="flex items-center gap-3 rounded-card border border-jolt/20 bg-jolt-50 px-4 py-3 text-ink hover:border-jolt/40">
         <BadgePercent className="size-5 shrink-0 text-jolt" aria-hidden />

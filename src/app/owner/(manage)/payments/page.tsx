@@ -23,7 +23,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-2xl space-y-6">
       <ManageHeader title="طرق الدفع" hint="اختر كيف يدفع ضيوفك، ويختار الضيف من بينها عند الحجز" property={p} all={all} />
       <PaySettingsForm action={savePaySettings.bind(null, p.id)} initial={{
-        cash: s?.accept_cash ?? true, deposit: s?.accept_deposit ?? false, percent: s?.deposit_percent ?? 30,
+        cash: s?.accept_cash ?? true, deposit: s?.accept_deposit ?? false, transfer: s?.accept_transfer ?? false, percent: s?.deposit_percent ?? 30,
         iban: s?.iban ?? "", beneficiary: s?.beneficiary ?? "", bank: s?.bank_name ?? "", platform: s?.accept_platform ?? false,
         licensed: !!prop?.license_approved_at, onlineOn: mode !== null,
       }} />

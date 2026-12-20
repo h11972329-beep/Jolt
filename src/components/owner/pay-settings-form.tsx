@@ -6,36 +6,50 @@ import { Label } from "@/components/ui/label";
 import { useOrderAction, type OrderAction } from "@/components/purchases/order-action";
 
 export type PaySettingsInitial = {
-  cash: boolean; deposit: boolean; percent: number; iban: string; beneficiary: string; bank: string; platform: boolean;
+  cash: boolean; deposit: boolean; transfer: boolean; percent: number; iban: string; beneficiary: string; bank: string; platform: boolean;
   licensed: boolean; onlineOn: boolean;
 };
 
 const box = "rounded-card border border-line/70 bg-white p-4 shadow-soft";
 
-/** How guests pay for this chalet. A deposit goes straight to the owner's account; Jolt never holds it. */
+/** How guests pay for this chalet. Transfers (whole amount or deposit) go straight to the owner's account; Jolt never holds them. */
 export function PaySettingsForm({ initial, action }: { initial: PaySettingsInitial; action: OrderAction }) {
   const { state, run, pending } = useOrderAction(action);
   const [deposit, setDeposit] = useState(initial.deposit);
+  const [transfer, setTransfer] = useState(initial.transfer);
+  const account = deposit || transfer;
   return (
     <form action={run} className="space-y-4">
       <label className={`${box} flex items-start gap-3`}>
         <input type="checkbox" name="cash" defaultChecked={initial.cash} className="mt-1" />
         <span><span className="block font-semibold text-ink">الدفع عند الوصول</span>
-          <span className="block text-sm text-muted">يرسل الضيف طلب الحجز، وتقبله أنت، ويدفع لك المبلغ عند الوصول.</span></span>
+          <span className="block text-sm text-muted">يرسل الضيف طلب الحجز، وتقبله أنت، ويدفع لك المبلغ كاملاً عند الوصول.</span></span>
+      </label>
+
+      <label className={`${box} flex items-start gap-3`}>
+        <input type="checkbox" name="transfer" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} className="mt-1" />
+        <span><span className="block font-semibold text-ink">تحويل المبلغ كاملاً إلى حسابك</span>
+          <span className="block text-sm text-muted">يحوّل الضيف مبلغ الحجز كاملاً إلى آيبانك ويرفع الإيصال خلال ساعتين، فيتأكد الحجز تلقائياً ويصلك إشعار. تحقّق من وصول المبلغ، وإن لم يصل ألغِ الحجز أو راسل الضيف بالواتساب.</span></span>
       </label>
 
       <div className={`${box} space-y-3`}>
         <label className="flex items-start gap-3">
           <input type="checkbox" name="deposit" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} className="mt-1" />
           <span><span className="block font-semibold text-ink">عربون بالتحويل إلى حسابك</span>
-            <span className="block text-sm text-muted">يحوّل الضيف العربون إلى آيبانك ويرفع صورة الإيصال خلال ساعتين، ثم تراجعه وتقبل الحجز. الباقي عند الوصول. المبلغ لا يمر عبر Jolt.</span></span>
+            <span className="block text-sm text-muted">يحوّل الضيف العربون إلى آيبانك ويرفع الإيصال خلال ساعتين، فيتأكد الحجز تلقائياً ويصلك إشعار. الباقي عند الوصول.</span></span>
         </label>
-        {deposit && (
+        {deposit ? (
+          <div>
+            <Label htmlFor="pay-percent">نسبة العربون من مبلغ الحجز (٪)</Label>
+            <Input id="pay-percent" name="percent" inputMode="numeric" dir="ltr" defaultValue={String(initial.percent)} />
+          </div>
+        ) : <input type="hidden" name="percent" value={initial.percent} />}
+      </div>
+
+      <div className={`${box} space-y-3`}>
+        <p className="font-semibold text-ink">حسابك البنكي للتحويل</p>
+        {account ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="pay-percent">نسبة العربون من مبلغ الحجز (٪)</Label>
-              <Input id="pay-percent" name="percent" inputMode="numeric" dir="ltr" defaultValue={String(initial.percent)} />
-            </div>
             <div>
               <Label htmlFor="pay-iban">الآيبان</Label>
               <Input id="pay-iban" name="iban" dir="ltr" placeholder="SA00 0000 0000 0000 0000 0000" defaultValue={initial.iban} />
@@ -49,10 +63,10 @@ export function PaySettingsForm({ initial, action }: { initial: PaySettingsIniti
               <Input id="pay-bank" name="bank" defaultValue={initial.bank} maxLength={60} />
             </div>
           </div>
-        )}
-        {!deposit && (
+        ) : null}
+        {!account && (
           <>
-            <input type="hidden" name="percent" value={initial.percent} />
+            <p className="text-sm text-muted">يُطلب عند تفعيل التحويل الكامل أو العربون. المبلغ لا يمر عبر Jolt.</p>
             <input type="hidden" name="iban" value={initial.iban} />
             <input type="hidden" name="beneficiary" value={initial.beneficiary} />
             <input type="hidden" name="bank" value={initial.bank} />

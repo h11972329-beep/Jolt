@@ -148,7 +148,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
           stage={stage} holdUntil={t.hold_expires_at} respondBy={t.owner_respond_by ?? null} late={!!t.transfer_late}
           payment={payment} upload={canUpload ? uploadReceipt.bind(null, token) : undefined} />
       )}
-      {deposit?.method === "deposit" && <DepositCard d={deposit} upload={uploadDepositReceipt.bind(null, token)} />}
+      {(deposit?.method === "deposit" || deposit?.method === "transfer") && <DepositCard d={deposit} upload={uploadDepositReceipt.bind(null, token)} />}
       {transfer && t.refund_iban_needed && <RefundIbanForm save={saveRefundIban.bind(null, token)} />}
       {cancelPreview && <CancelBooking preview={cancelPreview} cancel={cancelBooking.bind(null, token)} />}
 

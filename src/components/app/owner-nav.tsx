@@ -1,7 +1,7 @@
 "use client";
 import { Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, CalendarDays, Crown, Home, Images, LifeBuoy, Package, PlusCircle, Settings, Ticket, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, CreditCard, Crown, Home, Images, LifeBuoy, Package, PlusCircle, Settings, Ticket, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { AreaNav } from "@/components/app/area-nav";
 
 type Item = { label: string; icon: LucideIcon; href?: string; perProperty?: boolean; prefix?: string; also?: string[] };
@@ -14,6 +14,7 @@ const ITEMS: Item[] = [
   { label: "زد أرباحك", icon: TrendingUp, href: "/owner/services", perProperty: true, also: ["/owner/share"] },
   { label: "إضافة شاليه", icon: PlusCircle, href: "/owner/onboarding/new" },
   { label: "الحجوزات", icon: Ticket, href: "/owner/bookings", perProperty: true },
+  { label: "طرق الدفع", icon: CreditCard, href: "/owner/payments", perProperty: true },
   { label: "الأرباح", icon: Wallet, href: "/owner/earnings" },
   { label: "مستلزماتك", icon: Package, href: "/owner/partners", prefix: "/owner/partners" },
   { label: "اشتراكي", icon: Crown, href: "/owner/subscription" },

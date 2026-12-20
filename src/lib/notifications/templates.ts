@@ -161,6 +161,7 @@ const TEMPLATES: Record<string, Template> = {
     `اشتراكك${str(p.plan) ? ` في باقة ${str(p.plan)}` : ""} فعّال${day(p.period_end) ? ` حتى ${day(p.period_end)}` : ""}.`),
   subscription_rejected: sub("لم نتمكن من تأكيد التحويل", (p) =>
     `${str(p.reason) ? `السبب: ${str(p.reason)}. ` : ""}ارفع إيصالاً صحيحاً من صفحة اشتراكي.`),
+  deposit_receipt: owner("وصل إيصال عربون", (p) => `رفع الضيف إيصال عربون الحجز${ref(p)}. تأكد من وصول المبلغ إلى حسابك ثم اقبل الحجز.`),
   platform_message: (p) => ({ title: str(p.title) || "رسالة من Jolt", body: str(p.body) || "لديك رسالة جديدة من إدارة Jolt.", href: null }),
   complaint_resolved: plain("تم حل شكواك", (p) => `تمت معالجة شكواك${str(p.subject) ? ` «${str(p.subject)}»` : ""}.${extra("الرد", p.resolution)}`),
 };

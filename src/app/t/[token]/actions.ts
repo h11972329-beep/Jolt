@@ -11,6 +11,7 @@ import type { PayState } from "@/components/payments/payment-card";
 import type { CancelState } from "@/components/payments/cancel-booking";
 import type { UploadState } from "@/components/payments/transfer-card";
 import { submitReceipt } from "@/lib/payments/bank-transfer.server";
+import { submitDepositReceipt } from "@/lib/payments/deposit.server";
 import { fileGuestComplaintFor } from "@/lib/support/support.server";
 import type { ComplaintState } from "@/lib/support/schemas";
 import { parseRefundIban, type RefundIbanState } from "@/lib/payments/refund-iban";
@@ -80,4 +81,13 @@ export async function fileGuestComplaint(token: string, _prev: ComplaintState, f
   const r = await fileGuestComplaintFor(token, fd);
   if (r.ok) revalidatePath(`/t/${encodeURIComponent(token)}`);
   return r;
+}
+
+/** The receipt of the deposit the guest transferred to the owner's own account. */
+export async function uploadDepositReceipt(token: string, _prev: UploadState, fd: FormData): Promise<UploadState> {
+  const file = fd.get("receipt");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "اختر ملف الإيصال" };
+  const r = await submitDepositReceipt(token, file);
+  if (!r.ok) return { ok: false, message: r.error };
+  redirect(`/t/${token}`);
 }

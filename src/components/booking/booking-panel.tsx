@@ -12,6 +12,7 @@ import { formatClock, formatStayRange, nightsLabel } from "@/lib/booking/stay";
 import { formatDateAr } from "@/lib/dates";
 import { formatSAR } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { METHOD_LABEL, depositOf, type PayMethod } from "@/lib/payments/deposit";
 
 export type PanelProps = {
   propertyId: string; mode: "live" | "preview"; unit: "night" | "period"; maxGuests: number; periods: PublicPeriod[];
@@ -21,6 +22,9 @@ export type PanelProps = {
   /** Paid by bank transfer to Jolt (no gateway configured): the guest transfers and uploads the receipt. */
   bankTransfer?: boolean;
   bookingMode?: "instant" | "request";
+  /** The methods this chalet offers the guest (platform first when on). Absent: the older single-method panel. */
+  methods?: PayMethod[];
+  depositPercent?: number;
 };
 
 const card = "rounded-card border border-line/70 bg-white p-4 shadow-soft sm:p-5";
@@ -38,6 +42,8 @@ export function BookingPanel(props: PanelProps) {
   const [req, reqAction, sending] = useActionState<RequestState, FormData>(submitRequestAction.bind(null, propertyId), { ok: false });
   // The last code that did go out: a later failed resend shows its message but keeps the code field.
   const [sent, setSent] = useState<OtpState | null>(null);
+  const [method, setMethod] = useState<PayMethod | null>(props.methods?.[0] ?? null);
+  const payOnline = method ? method === "platform" : props.payOnline;
   if (otp.ok && otp !== sent) setSent(otp);
 
   const ready = unit === "period" ? !!picked.checkIn && !!periodId : !!picked.checkIn && !!picked.checkOut;
@@ -131,9 +137,27 @@ export function BookingPanel(props: PanelProps) {
                 <Input id="g-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
                   className="text-center tracking-[0.4em]" value={guest.otp} onChange={set("otp")} error={errors.otp} />
               </Field>
+              {props.methods && props.methods.length > 0 && (
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold text-ink">طريقة الدفع</legend>
+                  <input type="hidden" name="pay_method" value={method ?? ""} />
+                  <div className="space-y-2">
+                    {props.methods.map((m) => (
+                      <label key={m} className="flex cursor-pointer items-center gap-2 rounded-control border border-line px-3 py-2 text-sm has-[:checked]:border-jolt has-[:checked]:bg-jolt-50">
+                        <input type="radio" name="pay_method_choice" value={m} checked={method === m} onChange={() => setMethod(m)} />
+                        {METHOD_LABEL[m]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <p className="flex items-start gap-2 rounded-control bg-jolt-50 px-3 py-2 text-xs text-ink">
                 <Info className="mt-0.5 size-4 shrink-0 text-jolt" aria-hidden />
-                {!props.payOnline
+                {method === "deposit" && quote?.ok
+                  ? `بعد إرسال الطلب تظهر لك بيانات حساب المالك: حوّل عربوناً قدره ${formatSAR(depositOf(quote.subtotal, props.depositPercent ?? 30))} وارفع صورة الإيصال خلال ساعتين، ثم يؤكد المالك حجزك. الباقي يُدفع عند الوصول.`
+                  : method === "cash"
+                  ? "هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والمبلغ يُدفع للمالك عند الوصول."
+                  : !payOnline
                   ? "هذا طلب حجز: يصلك رد المالك خلال 24 ساعة، والدفع يتم بالاتفاق معه."
                   : props.bankTransfer
                     ? "تحوّل المبلغ إلى حساب Jolt البنكي وترفع الإيصال خلال 10 دقائق، ثم يؤكد المالك حجزك."
@@ -141,7 +165,7 @@ export function BookingPanel(props: PanelProps) {
                     ? "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. يتأكد حجزك فور الدفع."
                     : "تدفع الآن في صفحة ميسّر الآمنة، ونحجز لك التواريخ 15 دقيقة. بعد الدفع يصل طلبك للمالك ويرد خلال 24 ساعة، وإن اعتذر يُعاد المبلغ كاملاً."}
               </p>
-              <Button type="submit" formAction={reqAction} loading={sending} className="w-full">{props.payOnline ? "متابعة للدفع" : "أرسل طلب الحجز"}</Button>
+              <Button type="submit" formAction={reqAction} loading={sending} className="w-full">{payOnline ? "متابعة للدفع" : "أرسل طلب الحجز"}</Button>
               <Resend sentAt={sent.sentAt ?? 0} formAction={otpAction} pending={sendingOtp} />
             </>
           ) : (

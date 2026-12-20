@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { BookingDecision } from "@/components/owner/booking-decision";
 import { bookingPaymentLabel, cancelUntil } from "@/lib/owner/booking-payment";
 import { receiptPathForBooking, receiptSignedUrl } from "@/lib/payments/bank-transfer.server";
+import { METHOD_LABEL } from "@/lib/payments/deposit";
 import { Countdown } from "@/components/orders/countdown";
 
 export const metadata: Metadata = { title: "تفاصيل الحجز" };
@@ -30,13 +31,18 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const transfer = !!b.ownerRespondBy;
   const receiptPath = transfer ? await receiptPathForBooking(b.id) : null;
   const receiptUrl = receiptPath ? await receiptSignedUrl(receiptPath) : null;
+  // A deposit the guest sent to this owner's own account: its receipt, for the owner to check before confirming.
+  const depositUrl = b.depositReceiptPath ? await receiptSignedUrl(b.depositReceiptPath) : null;
   const rows: [string, React.ReactNode][] = [
     ["الإقامة", b.periodName
       ? `${formatDateAr(b.checkIn.slice(0, 10))} · ${b.periodName} (${formatClock(b.checkIn.slice(11))} – ${formatClock(b.checkOut.slice(11))})`
       : `${formatStayRange(b.checkIn.slice(0, 10), b.checkOut.slice(0, 10))} · ${nightsLabel(b.nights)}`],
     ["الدخول والخروج", `${formatClock(b.checkIn.slice(11))} · ${formatClock(b.checkOut.slice(11))}`],
     ["المبلغ", formatSAR(b.total)],
-    ["الدفع", bookingPaymentLabel(b.paymentStatus)],
+    ["الدفع", b.payMethod ? METHOD_LABEL[b.payMethod] : bookingPaymentLabel(b.paymentStatus)],
+    ...(b.payMethod === "deposit" && b.depositAmount !== null
+      ? [["العربون", `${formatSAR(b.depositAmount)} · الباقي عند الوصول ${formatSAR(Math.max(0, b.total - b.depositAmount))}`] as [string, React.ReactNode]]
+      : []),
     ["عدد الضيوف", b.guestsCount ?? "—"],
     ["ملاحظات الضيف", b.notes ?? "—"],
     ["المصدر", b.source === "owner_manual" ? "حجز يدوي" : "صفحة الحجز"],
@@ -61,6 +67,16 @@ export default async function BookingDetail({ params, searchParams }: { params: 
       )}
       <BookingDecision bookingId={b.id} status={b.status} paymentStatus={b.paymentStatus}
         transfer={transfer} cancelUntil={transfer ? cancelUntil(b.checkIn) : undefined} />
+      {b.payMethod === "deposit" && b.status === "pending_approval" && (
+        <p className={`rounded-control px-3 py-2 text-sm ${depositUrl ? "bg-jolt-50 text-ink" : "bg-amber-50 text-amber-900"}`}>
+          {depositUrl
+            ? "رفع الضيف إيصال العربون. تأكد من وصول المبلغ إلى حسابك قبل قبول الحجز."
+            : "لم يرفع الضيف إيصال العربون بعد. يُلغى الطلب تلقائياً إن لم يرفعه خلال ساعتين من الطلب."}
+        </p>
+      )}
+      {depositUrl && (
+        <a href={depositUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>عرض إيصال العربون</a>
+      )}
       {receiptUrl && (
         <a href={receiptUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>عرض إيصال التحويل</a>
       )}

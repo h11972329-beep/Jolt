@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { loadTracking } from "@/lib/booking/tracking.server";
+import { loadDeposit } from "@/lib/payments/deposit.server";
+import { DepositCard } from "@/components/payments/deposit-card";
 import { formatClock, formatStayRange, nightsLabel, policyLines } from "@/lib/booking/stay";
 import { formatDateAr } from "@/lib/dates";
 import { formatSAR } from "@/lib/money";
@@ -26,7 +28,7 @@ import { paidToOwnerNote, receiptUploadOpen } from "@/lib/payments/transfer";
 import { applyTransferWindows, openBankTransfer } from "@/lib/payments/bank-transfer.server";
 import type { PaymentSummary } from "@/lib/payments/copy";
 import type { Tracking } from "@/lib/booking/tracking.server";
-import { cancelBooking, fileGuestComplaint, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt } from "./actions";
+import { cancelBooking, fileGuestComplaint, payBooking, placeBookingOrder, saveRefundIban, uploadReceipt, uploadDepositReceipt } from "./actions";
 import { GuestSupport } from "@/components/support/guest-support";
 import { loadGuestComplaints } from "@/lib/support/support.server";
 
@@ -99,7 +101,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
   const rules = policyLines(t.cancellation_rules);
   const extras = t.status === "confirmed" ? await loadExtras(token, p.slug, t.check_in.slice(0, 10), t.check_out.slice(0, 10)) : null;
   const onlineOrders = extras ? await paymentsAvailable() : false;
-  const complaints = await loadGuestComplaints(token);
+  const [complaints, deposit] = await Promise.all([loadGuestComplaints(token), loadDeposit(token)]);
   return (
     <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-6">
       <section className="rounded-card border border-line/70 bg-white p-5 shadow-soft">
@@ -144,6 +146,7 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
           stage={stage} holdUntil={t.hold_expires_at} respondBy={t.owner_respond_by ?? null} late={!!t.transfer_late}
           payment={payment} upload={canUpload ? uploadReceipt.bind(null, token) : undefined} />
       )}
+      {deposit?.method === "deposit" && <DepositCard d={deposit} upload={uploadDepositReceipt.bind(null, token)} />}
       {transfer && t.refund_iban_needed && <RefundIbanForm save={saveRefundIban.bind(null, token)} />}
       {cancelPreview && <CancelBooking preview={cancelPreview} cancel={cancelBooking.bind(null, token)} />}
 

@@ -14,6 +14,8 @@ import { bookingPayModeFor } from "@/lib/payments/available";
 import { env } from "@/lib/env";
 import { loadGuestServices } from "@/lib/orders/data.server";
 import { ChaletServices } from "@/components/booking/chalet-services";
+import { loadPayOptions } from "@/lib/payments/deposit.server";
+import { availableMethods } from "@/lib/payments/deposit";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ m?: string }> };
 
@@ -39,7 +41,9 @@ export default async function ChaletPage({ params, searchParams }: Props) {
   const flags = await getFlags();
   const mode = bookingMode(flags, { status: p.status, bookings_enabled: p.bookingsEnabled });
   const payMode = mode === "live" ? bookingPayModeFor(flags.online_payments, env()) : null;
-  const payOnline = payMode !== null;
+  const payOptions = await loadPayOptions(p.id);
+  const methods = availableMethods(payOptions, payMode !== null);
+  const payOnline = methods[0] === "platform";
 
   const today = todayRiyadh();
   const first = today.slice(0, 7);
@@ -120,6 +124,7 @@ export default async function ChaletPage({ params, searchParams }: Props) {
           <aside className="lg:sticky lg:top-6 lg:self-start" aria-label="الحجز">
             <BookingPanel propertyId={p.id} mode={mode} unit={p.bookingUnit} maxGuests={p.maxGuests} periods={p.periods}
               payOnline={payOnline} bankTransfer={payMode === "bank_transfer"} bookingMode={p.bookingMode}
+              methods={mode === "live" ? methods : undefined} depositPercent={payOptions.depositPercent}
               ym={ym} grid={grid} days={days}
               prevHref={ym > first ? `?m=${addMonths(ym, -1)}` : null} nextHref={ym < last ? `?m=${addMonths(ym, 1)}` : null} />
           </aside>

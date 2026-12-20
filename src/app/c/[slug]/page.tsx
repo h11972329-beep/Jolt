@@ -12,6 +12,8 @@ import { PreviewBanner } from "@/components/booking/preview-banner";
 import { BookingPanel } from "@/components/booking/booking-panel";
 import { bookingPayModeFor } from "@/lib/payments/available";
 import { env } from "@/lib/env";
+import { loadGuestServices } from "@/lib/orders/data.server";
+import { ChaletServices } from "@/components/booking/chalet-services";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ m?: string }> };
 
@@ -45,7 +47,8 @@ export default async function ChaletPage({ params, searchParams }: Props) {
   const ym = isYearMonth(sp.m) && sp.m >= first && sp.m <= last ? sp.m : first;
   const grid = monthGrid(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)));
   const cells = grid.flat().filter((d): d is string => !!d);
-  const days = await loadPublicCalendar(p.id, cells[0], cells.at(-1)!);
+  const [days, services] = await Promise.all([loadPublicCalendar(p.id, cells[0], cells.at(-1)!),
+    mode === "live" ? loadGuestServices(p.id).catch(() => []) : Promise.resolve([])]);
   const from = fromPrice(p);
   const policy = policyLines(p.policy?.rules);
 
@@ -89,6 +92,8 @@ export default async function ChaletPage({ params, searchParams }: Props) {
                 </ul>
               </section>
             )}
+
+            <ChaletServices slug={slug} services={services} />
 
             {(p.address || (p.lat !== null && p.lng !== null)) && (
               <section aria-labelledby="loc-h">

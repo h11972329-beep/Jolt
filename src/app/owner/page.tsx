@@ -43,8 +43,8 @@ export default async function OwnerHome() {
 
       <Link href="/owner/partners" className="flex items-center gap-3 rounded-card border border-jolt/20 bg-jolt-50 px-4 py-3 text-ink hover:border-jolt/40">
         <BadgePercent className="size-5 shrink-0 text-jolt" aria-hidden />
-        <span><span className="block font-semibold">أسعار شركاء Jolt</span>
-          <span className="block text-sm text-muted">مستلزمات شاليهك من موردين رسميين بأسعار خاصة لمشتركي Jolt</span></span>
+        <span><span className="block font-semibold">مستلزماتك</span>
+          <span className="block text-sm text-muted">مستلزمات شاليهك من موردين رسميين بأسعار شركاء Jolt الخاصة بالمشتركين</span></span>
       </Link>
 
       {open > 0 && (

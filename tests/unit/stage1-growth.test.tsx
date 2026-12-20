@@ -14,16 +14,16 @@ import { OfficialBadge } from "@/components/partners/official-badge";
 import { NewPlanForm, PlanRow } from "@/components/admin/plan-form";
 import { planSchema } from "@/lib/admin/plans";
 
-test("on phones «المزيد» opens the whole menu, including «أسعار شركاء Jolt»", () => {
+test("on phones «المزيد» opens the whole menu, including «مستلزماتك»", () => {
   render(<OwnerNav />);
   const bar = screen.getAllByRole("navigation", { name: "قائمة المالك" }).at(-1)!;
-  expect(within(bar).queryByRole("link", { name: "أسعار شركاء Jolt" })).toBeNull();
+  expect(within(bar).queryByRole("link", { name: "اشتراكي" })).toBeNull();
   const more = within(bar).getByRole("button", { name: "المزيد" });
   expect(more).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(more);
   expect(more).toHaveAttribute("aria-expanded", "true");
   const menu = screen.getByRole("dialog", { name: "كل الأقسام" });
-  expect(within(menu).getByRole("link", { name: "أسعار شركاء Jolt" })).toHaveAttribute("href", "/owner/partners");
+  expect(within(menu).getByRole("link", { name: "مستلزماتك" })).toHaveAttribute("href", "/owner/partners");
   fireEvent.click(within(menu).getByRole("button", { name: "إغلاق" }));
   expect(screen.queryByRole("dialog", { name: "كل الأقسام" })).toBeNull();
 });

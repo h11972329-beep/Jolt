@@ -17,6 +17,8 @@ import { loadBookingOrders, loadGuestServices } from "@/lib/orders/data.server";
 import { todayRiyadh } from "@/lib/calendar/month";
 import { orderWindow } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
+import { ServiceDepositNotice } from "@/components/payments/service-deposit-notice";
+import { loadServiceDeposits } from "@/lib/payments/service-deposit.server";
 import { PaymentCard } from "@/components/payments/payment-card";
 import { CancelBooking } from "@/components/payments/cancel-booking";
 import { loadCancelPreview, loadPaymentSummary } from "@/lib/payments/guest.server";
@@ -167,7 +169,8 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
             </ul>
           )}
           {extras.services.length > 0 && (
-            <div className="mt-4">
+            <div className="mt-4 space-y-3">
+              <ServiceDepositNotice items={extras.depositItems} />
               <ServiceMenu services={extras.services} mode="booking" today={extras.today} dateMin={extras.dateMin} dateMax={extras.dateMax}
                 onlineAvailable={onlineOrders}
                 place={placeBookingOrder.bind(null, token)} />
@@ -203,8 +206,10 @@ export default async function TrackingPage({ params, searchParams }: PageProps) 
 /** The booking's orders and what can still be ordered during the stay (from today until check-out). */
 async function loadExtras(token: string, slug: string, checkIn: string, checkOut: string) {
   const prop = await loadPublicProperty(slug);
-  const [orders, services] = await Promise.all([loadBookingOrders(token), prop ? loadGuestServices(prop.id) : Promise.resolve([])]);
+  const [orders, services, deposits] = await Promise.all([loadBookingOrders(token), prop ? loadGuestServices(prop.id) : Promise.resolve([]),
+    prop ? loadServiceDeposits(prop.id) : Promise.resolve(new Map<string, number>())]);
   const today = todayRiyadh();
   const window = orderWindow(today, checkIn, checkOut);
-  return { orders, services: window ? services : [], today, dateMin: window?.dateMin ?? today, dateMax: window?.dateMax ?? today };
+  const depositItems = services.filter((sv) => deposits.has(sv.service_id)).map((sv) => ({ name: sv.name, amount: deposits.get(sv.service_id)! }));
+  return { orders, services: window ? services : [], depositItems: window ? depositItems : [], today, dateMin: window?.dateMin ?? today, dateMax: window?.dateMax ?? today };
 }

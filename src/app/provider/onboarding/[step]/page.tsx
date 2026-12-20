@@ -10,6 +10,7 @@ import { ProviderWizardFrame } from "@/components/provider/wizard-frame";
 import { BusinessForm } from "@/components/provider/business-form";
 import { CoverageForm } from "@/components/provider/coverage-form";
 import { PaymentMethodsForm } from "@/components/provider/payments-form";
+import { loadDepositTerms } from "@/lib/payments/service-deposit.server";
 import { PaymentsForm } from "@/components/onboarding/steps/payments-form";
 import { buttonVariants } from "@/components/ui/button";
 import { saveProviderStep } from "../actions";
@@ -60,7 +61,7 @@ async function Body({ step, me, locked }: { step: ProviderStepKey; me: ProviderR
       );
     }
     case "payments":
-      return <PaymentMethodsForm {...common} action={saveProviderStep.bind(null, "payments", "wizard")} initial={me!} />;
+      return <PaymentMethodsForm {...common} action={saveProviderStep.bind(null, "payments", "wizard")} initial={me!} depositAmount={(await loadDepositTerms())?.amount ?? null} />;
     case "bank":
       return locked ? <p className="text-sm text-muted">{me!.bank ? `${me!.bank.bankName} — ${me!.bank.iban}` : "لم تضف حساباً بنكياً."}</p>
         : <PaymentsForm action={saveProviderStep.bind(null, "bank", "wizard")} storageKey={null} savedAt="" backHref={back("bank")}

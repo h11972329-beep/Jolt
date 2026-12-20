@@ -36,7 +36,7 @@ describe("parseCoverage", () => {
 });
 
 test("parsePaymentMethods needs at least one", () => {
-  expect(parsePaymentMethods({ cash: "on" })).toEqual({ ok: true, data: { acceptsCash: true, acceptsOnline: false } });
+  expect(parsePaymentMethods({ cash: "on" })).toEqual({ ok: true, data: { acceptsCash: true, acceptsOnline: false, depositRequired: false } });
   expect(parsePaymentMethods({})).toEqual({ ok: false, errors: { methods: "اختر طريقة دفع واحدة على الأقل" } });
 });
 

@@ -16,6 +16,8 @@ import { OrderActions } from "@/components/provider/order-actions";
 import { sendProviderMessage } from "../actions";
 import type { OrderStatus } from "@/lib/status";
 import { formatDuration } from "@/lib/duration";
+import { loadProviderOrderDeposit } from "@/lib/payments/service-deposit.server";
+import { DEPOSIT_STATUS_LABEL } from "@/lib/payments/service-deposit";
 
 export const metadata: Metadata = { title: "تفاصيل الطلب" };
 
@@ -32,6 +34,8 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
   const pr = o.property;
   const at = pr?.lat != null && pr?.lng != null ? `${pr.lat},${pr.lng}` : null;
   const money = providerMoney(o);
+  const deposit = await loadProviderOrderDeposit(o.id);
+  const paidToJolt = deposit && deposit.receipt && ["received", "release_due", "released", "refund_requested"].includes(deposit.status);
   const open = OPEN.includes(o.status);
   return (
     <div className="space-y-4">
@@ -79,6 +83,15 @@ export default async function ProviderOrderPage({ params }: { params: Promise<{ 
             </div>
           ))}
         </dl>
+        {deposit && (
+          <div className="mt-3 space-y-1 rounded-control bg-jolt-50 px-3 py-2 text-sm text-ink">
+            <p className="flex justify-between gap-4"><span>عربون عبر Jolt ({DEPOSIT_STATUS_LABEL[deposit.status]}{deposit.confirmed ? "، مؤكد" : ""})</span><span className="font-bold">{formatSAR(deposit.amount)}</span></p>
+            {paidToJolt
+              ? <p className="flex justify-between gap-4"><span>حصّل من العميل كاش</span><span className="font-bold">{formatSAR(Math.max(0, o.total - deposit.amount))}</span></p>
+              : deposit.status === "awaiting_receipt" && <p className="text-muted">لم يرفع العميل إيصال العربون بعد، فحصّل المبلغ كاملاً إن لم يصل.</p>}
+            <p className="text-xs text-muted">تحوّل لك Jolt العربون مع مستحقاتك بعد إتمام الخدمة. إن تأخرت أكثر من ساعة عن الموعد قد يُعاد للعميل.</p>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="msg-h" className={card}>

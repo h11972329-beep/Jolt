@@ -10,7 +10,7 @@ export type ServiceStatus = "pending_review" | "active" | "inactive";
 
 export type ProviderRecord = {
   id: string; businessName: string; crNumber: string | null; contactPhone: string; cityId: number | null; description: string | null;
-  acceptsCash: boolean; acceptsOnline: boolean; status: ProviderStatus; submittedAt: string | null; reviewNote: string | null;
+  acceptsCash: boolean; acceptsOnline: boolean; depositRequired: boolean; status: ProviderStatus; submittedAt: string | null; reviewNote: string | null;
   coverage: CoverageRow[]; districtRates: DistrictRate[]; completion: ProviderCompletion; bank: BankAccount | null;
 };
 
@@ -20,7 +20,7 @@ export async function loadMyProvider(): Promise<ProviderRecord | null> {
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return null;
   const { data: p } = await sb.from("service_providers")
-    .select("id, business_name, cr_number, contact_phone, base_city_id, description, accepts_cash, accepts_online, status, submitted_at, review_note, provider_coverage(city_id, delivery_fee, travel_minutes), provider_district_rates(district_id, delivery_fee, travel_minutes)")
+    .select("id, business_name, cr_number, contact_phone, base_city_id, description, accepts_cash, accepts_online, deposit_required, status, submitted_at, review_note, provider_coverage(city_id, delivery_fee, travel_minutes), provider_district_rates(district_id, delivery_fee, travel_minutes)")
     .eq("user_id", auth.user.id).maybeSingle();
   if (!p) return null;
   const [{ data: completion }, { data: bank }] = await Promise.all([
@@ -30,7 +30,7 @@ export async function loadMyProvider(): Promise<ProviderRecord | null> {
   ]);
   return {
     id: p.id, businessName: p.business_name, crNumber: p.cr_number, contactPhone: p.contact_phone, cityId: p.base_city_id,
-    description: p.description, acceptsCash: p.accepts_cash, acceptsOnline: p.accepts_online, status: p.status,
+    description: p.description, acceptsCash: p.accepts_cash, acceptsOnline: p.accepts_online, depositRequired: p.deposit_required === true, status: p.status,
     submittedAt: p.submitted_at, reviewNote: p.review_note,
     coverage: ((p.provider_coverage ?? []) as { city_id: number; delivery_fee: number; travel_minutes: number }[])
       .map((c) => ({ cityId: c.city_id, deliveryFee: Number(c.delivery_fee), travelMinutes: c.travel_minutes }))

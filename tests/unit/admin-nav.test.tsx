@@ -8,7 +8,7 @@ import { AdminNav, ADMIN_LINKS } from "@/components/app/admin-nav";
 test("admin nav links every section and marks the current one", () => {
   expect(ADMIN_LINKS.map((l) => [l.label, l.href])).toEqual([
     ["الرئيسية", "/admin"], ["الشاليهات", "/admin/properties"], ["الموردون", "/admin/suppliers"], ["أسعار الشركاء", "/admin/partners"], ["المدن", "/admin/cities"], ["الباقات", "/admin/plans"], ["الرسائل", "/admin/messages"], ["المستخدمون", "/admin/users"], ["الخريطة", "/admin/map"],
-    ["الدعم", "/admin/support"], ["المالية", "/admin/finance"], ["المفاتيح", "/admin/flags"], ["السجل", "/admin/audit"],
+    ["الدعم", "/admin/support"], ["المالية", "/admin/finance"], ["عرابين الخدمات", "/admin/deposits"], ["المفاتيح", "/admin/flags"], ["السجل", "/admin/audit"],
   ]);
   render(<AdminNav />);
   expect(screen.getAllByRole("link", { name: "الشاليهات" }).every((a) => a.getAttribute("aria-current") === "page")).toBe(true);

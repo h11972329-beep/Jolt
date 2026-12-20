@@ -10,12 +10,13 @@ import { CoverageForm } from "@/components/provider/coverage-form";
 import { PaymentMethodsForm } from "@/components/provider/payments-form";
 import { PaymentsForm } from "@/components/onboarding/steps/payments-form";
 import { saveProviderStep } from "@/app/provider/onboarding/actions";
+import { loadDepositTerms } from "@/lib/payments/service-deposit.server";
 
 export const metadata: Metadata = { title: "الإعدادات" };
 
 export default async function ProviderSettingsPage() {
   await requireRole("provider");
-  const [me, { cities, districts }] = await Promise.all([loadMyProvider(), loadReference()]);
+  const [me, { cities, districts }, terms] = await Promise.all([loadMyProvider(), loadReference(), loadDepositTerms()]);
   if (!me) redirect("/provider/onboarding/business");
   const stage = providerStage(me);
   const locked = stage === "in_review";
@@ -35,7 +36,7 @@ export default async function ProviderSettingsPage() {
       </section>
       <section aria-labelledby="s-payments" className={section}>
         <h2 id="s-payments" className={h}>طرق الدفع</h2>
-        <PaymentMethodsForm action={saveProviderStep.bind(null, "payments", "settings")} initial={me} locked={locked} footerLabel="حفظ" />
+        <PaymentMethodsForm action={saveProviderStep.bind(null, "payments", "settings")} initial={me} locked={locked} footerLabel="حفظ" depositAmount={terms?.amount ?? null} />
       </section>
       <section aria-labelledby="s-bank" className={section}>
         <h2 id="s-bank" className={h}>الحساب البنكي</h2>

@@ -17,7 +17,9 @@ import { PaymentCard } from "@/components/payments/payment-card";
 import { loadPaymentSummary } from "@/lib/payments/guest.server";
 import { refreshTarget } from "@/lib/payments/service.server";
 import { paymentsAvailable } from "@/lib/payments/available";
-import { fileGuestComplaint, sendGuestMessage } from "./actions";
+import { askDepositRefund, fileGuestComplaint, sendGuestMessage, uploadOrderDeposit } from "./actions";
+import { ServiceDepositCard } from "@/components/payments/service-deposit-card";
+import { loadOrderDeposit } from "@/lib/payments/service-deposit.server";
 import { GuestSupport } from "@/components/support/guest-support";
 import { loadGuestComplaints } from "@/lib/support/support.server";
 import { payOrder } from "./pay";
@@ -54,7 +56,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   const canPay = o.status === "pending_payment" && (await paymentsAvailable());
   const eta = etaDeadline(o);
   const open = OPEN.includes(o.status);
-  const complaints = await loadGuestComplaints(token);
+  const [complaints, deposit] = await Promise.all([loadGuestComplaints(token), online ? null : loadOrderDeposit(token)]);
   const steps = [
     { label: "أُرسل الطلب", at: o.created_at },
     { label: "قبول الطلب", at: o.accepted_at },
@@ -101,7 +103,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">التوصيل</dt><dd className="text-ink">{formatSAR(o.delivery_fee)}</dd></div>
           <div className="flex justify-between gap-4 py-2"><dt className="text-muted">الإجمالي</dt><dd className="font-bold text-ink">{formatSAR(o.total)}</dd></div>
         </dl>
-        <p className="mt-2 text-xs text-muted">{online ? "دفع إلكتروني عبر ميسّر." : "يُدفع نقداً لمقدم الخدمة عند الوصول."}</p>
+        <p className="mt-2 text-xs text-muted">{online ? "دفع إلكتروني عبر ميسّر." : deposit ? "عربون يُحوَّل إلى Jolt، والباقي نقداً لمقدم الخدمة عند الوصول." : "يُدفع نقداً لمقدم الخدمة عند الوصول."}</p>
         {steps.length > 1 && (
           <ol className="mt-3 space-y-1 border-t border-line/70 pt-3 text-sm">
             {steps.map((s) => <li key={s.label} className="flex justify-between gap-4"><span className="text-ink">{s.label}</span><span className="text-muted">{clock.format(new Date(s.at))}</span></li>)}
@@ -113,6 +115,8 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
         <PaymentCard amount={o.total} payment={payment} holdUntil={o.status === "pending_payment" ? o.pay_by : null}
           pay={canPay ? payOrder.bind(null, token) : undefined} />
       )}
+
+      {deposit && <ServiceDepositCard d={deposit} upload={uploadOrderDeposit.bind(null, token)} report={askDepositRefund.bind(null, token)} />}
 
       <section aria-labelledby="msg-h" className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2">

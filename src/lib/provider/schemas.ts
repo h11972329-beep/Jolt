@@ -74,10 +74,12 @@ export function parseDistrictRates(raw: Record<string, unknown>): Parsed<"covera
   return { ok: true, data: rows };
 }
 
-export function parsePaymentMethods(raw: Record<string, unknown>): Parsed<"methods", { acceptsCash: boolean; acceptsOnline: boolean }> {
-  const acceptsCash = !!raw.cash, acceptsOnline = !!raw.online;
-  if (!acceptsCash && !acceptsOnline) return { ok: false, errors: { methods: "اختر طريقة دفع واحدة على الأقل" } };
-  return { ok: true, data: { acceptsCash, acceptsOnline } };
+/** Cash on arrival comes in two kinds, one at a time: no deposit, or a deposit (set by Jolt) paid to Jolt first. */
+export function parsePaymentMethods(raw: Record<string, unknown>): Parsed<"methods", { acceptsCash: boolean; acceptsOnline: boolean; depositRequired: boolean }> {
+  const cash = !!raw.cash, deposit = !!raw.deposit, acceptsOnline = !!raw.online;
+  if (!cash && !deposit && !acceptsOnline) return { ok: false, errors: { methods: "اختر طريقة دفع واحدة على الأقل" } };
+  if (cash && deposit) return { ok: false, errors: { methods: "اختر الكاش بدون عربون أو العربون عبر Jolt، لا الاثنين" } };
+  return { ok: true, data: { acceptsCash: cash || deposit, acceptsOnline, depositRequired: deposit } };
 }
 
 export const SERVICE_PRICE_MSG = "أدخل السعر بالريال، مثل 350";

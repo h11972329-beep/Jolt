@@ -8,6 +8,8 @@ import { ORDER_DAYS_AHEAD } from "@/lib/orders/time";
 import { ServiceMenu } from "@/components/orders/service-menu";
 import { paymentsAvailable } from "@/lib/payments/available";
 import { placeQrOrder, sendOrderOtp } from "./actions";
+import { ServiceDepositNotice } from "@/components/payments/service-deposit-notice";
+import { loadServiceDeposits } from "@/lib/payments/service-deposit.server";
 
 export const metadata: Metadata = { title: "الخدمات الإضافية", robots: { index: false, follow: false } };
 
@@ -16,7 +18,8 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const p = await loadPublicProperty(slug);
   if (!p) notFound();
-  const services = await loadGuestServices(p.id);
+  const [services, deposits] = await Promise.all([loadGuestServices(p.id), loadServiceDeposits(p.id)]);
+  const depositItems = services.filter((sv) => deposits.has(sv.service_id)).map((sv) => ({ name: sv.name, amount: deposits.get(sv.service_id)! }));
   const today = todayRiyadh();
   return (
     <main className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
@@ -32,9 +35,12 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
           <p className="mt-1 text-sm text-muted">لا توجد خدمات يمكن طلبها لهذا الشاليه الآن.</p>
         </div>
       ) : (
+        <>
+        <ServiceDepositNotice items={depositItems} />
         <ServiceMenu services={services} mode="qr" today={today} dateMin={today} dateMax={addDays(today, ORDER_DAYS_AHEAD)}
           onlineAvailable={await paymentsAvailable()}
           place={placeQrOrder.bind(null, p.id)} sendOtp={sendOrderOtp} />
+        </>
       )}
     </main>
   );

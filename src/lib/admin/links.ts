@@ -1,4 +1,4 @@
-import { Building2, Crown, Factory, Flag, Handshake, Home, LifeBuoy, Map, Megaphone, MapPin, ScrollText, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, Crown, ShieldCheck, Factory, Flag, Handshake, Home, LifeBuoy, Map, Megaphone, MapPin, ScrollText, Users, Wallet, type LucideIcon } from "lucide-react";
 
 /** The admin sections. Plain data, so server pages (the admin home) can read it as well as the client nav. */
 export const ADMIN_LINKS: { label: string; href: string; icon: LucideIcon }[] = [
@@ -13,6 +13,7 @@ export const ADMIN_LINKS: { label: string; href: string; icon: LucideIcon }[] = 
   { label: "الخريطة", href: "/admin/map", icon: Map },
   { label: "الدعم", href: "/admin/support", icon: LifeBuoy },
   { label: "المالية", href: "/admin/finance", icon: Wallet },
+  { label: "عرابين الخدمات", href: "/admin/deposits", icon: ShieldCheck },
   { label: "المفاتيح", href: "/admin/flags", icon: Flag },
   { label: "السجل", href: "/admin/audit", icon: ScrollText },
 ];

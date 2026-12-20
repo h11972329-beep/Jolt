@@ -65,9 +65,9 @@ export async function saveProviderStep(step: ProviderFormStep, mode: "wizard" | 
     if (dr.error) return fail({ form: FAILED });
   } else if (step === "payments") {
     const methods = values.method as string[];
-    const p = parsePaymentMethods({ cash: methods.includes("cash"), online: methods.includes("online") });
+    const p = parsePaymentMethods({ cash: methods.includes("cash"), online: methods.includes("online"), deposit: methods.includes("deposit") });
     if (!p.ok) return fail(p.errors);
-    const { error } = await sb.from("service_providers").update({ accepts_cash: p.data.acceptsCash, accepts_online: p.data.acceptsOnline }).eq("id", me!.id);
+    const { error } = await sb.from("service_providers").update({ accepts_cash: p.data.acceptsCash, accepts_online: p.data.acceptsOnline, deposit_required: p.data.depositRequired }).eq("id", me!.id);
     if (error) return fail({ form: FAILED });
   } else {
     const p = parseBank(values);

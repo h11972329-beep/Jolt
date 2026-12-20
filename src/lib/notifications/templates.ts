@@ -66,6 +66,8 @@ const TEMPLATES: Record<string, Template> = {
   service_order_arrived: orderGuest("وصل مقدّم الخدمة", (p) => `وصل مقدّم الخدمة للطلب${ref(p)}.`),
 
   // Provider (and the guest, by SMS, for the shared ones)
+  service_deposit_refunded: orderGuest("أعادت Jolt العربون", (p) => `أعادت Jolt عربون طلب الخدمة${ref(p)} إليك.`),
+  service_deposit_released: provider("حُوّل لك العربون", (p) => `حوّلت Jolt عربون الطلب${ref(p)}${money(Number(p.amount) / 100)} إليك.`),
   service_order_new: provider("طلب خدمة جديد", (p) => `وصلك طلب خدمة جديد${ref(p)}. ردّ عليه بسرعة.`),
   service_order_completed: (p) => ({ title: "اكتمل الطلب", body: `اكتمل طلب الخدمة${ref(p)}.`, href: orderTracking(p) ?? "/provider/orders" }),
   service_order_auto_completed: provider("اكتمل طلب تلقائياً", (p) => `اكتمل الطلب${ref(p)} تلقائياً.`),

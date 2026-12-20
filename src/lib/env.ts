@@ -25,6 +25,9 @@ const schema = z
     RESEND_API_KEY: z.string().min(1).optional(),
     // e.g. "Jolt <no-reply@your-domain.com>" on a domain verified with the email provider.
     EMAIL_FROM: z.string().trim().min(3).optional(),
+    // Without a domain: send from a Gmail account with an app password (Google account → Security → App passwords).
+    GMAIL_USER: z.string().trim().email().optional(),
+    GMAIL_APP_PASSWORD: z.string().transform((v) => v.replace(/\s/g, "")).pipe(z.string().min(1)).optional(),
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
     VAPID_PRIVATE_KEY: z.string().min(1).optional(),
     VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),

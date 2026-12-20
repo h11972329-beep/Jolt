@@ -1,5 +1,7 @@
 import "server-only";
 import webpush from "web-push";
+import nodemailer from "nodemailer";
+import { mailerFor, sendWith, type MailDeps } from "@/lib/notifications/email";
 import { env } from "@/lib/env";
 import { siteUrl } from "@/lib/site-url";
 import { createAdminSupabase } from "@/lib/supabase/admin";
@@ -12,17 +14,15 @@ export type OutboxIO = {
   deps: DeliverDeps;
 };
 
+let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+const deps: MailDeps = {
+  // One connection pool per server instance; Gmail limits connections.
+  smtp: (o) => (transport ??= nodemailer.createTransport({ ...o, pool: true, maxConnections: 2, connectionTimeout: 10_000, socketTimeout: 15_000 })),
+  fetch: (...a) => fetch(...a),
+};
+
 async function sendEmail(to: string, subject: string, html: string, text: string): Promise<"sent" | "skipped"> {
-  const e = env();
-  if (!e.RESEND_API_KEY || !e.EMAIL_FROM) return "skipped";
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${e.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: e.EMAIL_FROM, to: [to], subject, html, text }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`email provider ${res.status}`);
-  return "sent";
+  return sendWith(mailerFor(env()), { to, subject, html, text }, deps);
 }
 
 /** Push services need a contact: the configured one, else the site's https address; none means no push. */
